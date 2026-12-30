@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/itsfinidi/opencode-teams/discussions
+    about: Ask about the idea or tell how you move between computers today.
+  - name: Private security report
+    url: https://github.com/itsfinidi/opencode-teams/security/advisories/new
+    about: Report suspected vulnerabilities privately.

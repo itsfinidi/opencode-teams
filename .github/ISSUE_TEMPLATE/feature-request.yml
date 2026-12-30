@@ -1,0 +1,17 @@
+name: Suggestion
+description: Suggest how carrying on with a conversation on another computer should work.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe how you move between computers and what is hard today. Remove private information.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work?
+      description: Describe the desired result and any alternatives you tried.
+    validations:
+      required: true

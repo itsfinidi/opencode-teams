@@ -1,0 +1,21 @@
+name: Mistake in the guides or the checks
+description: Report something wrong in this repository. There is no plugin to install yet.
+body:
+  - type: markdown
+    attributes:
+      value: Use invented conversations. Redact screenshots. Never attach logs, databases or the text of your conversations.
+  - type: input
+    id: place
+    attributes:
+      label: Where is it?
+      description: The file and the line, or the command you ran. For a translation, say which language.
+      placeholder: README.fr.md, line 40
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What is wrong, and what should it say or do?
+      description: If it is about how OpenCode behaves, give its version, your OS and a link or the steps that show it.
+    validations:
+      required: true
