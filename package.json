@@ -1,0 +1,12 @@
+{
+  "name": "opencode-teams",
+  "repository": "github:itsfinidi/opencode-teams",
+  "description": "OpenCode Teams — an idea under study: start a conversation on one computer and carry on with it on the other.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "engines": { "node": ">=24" }
+}
