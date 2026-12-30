@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="209" height="36" viewBox="0 0 209 36">
+  <title>OpenCode Teams</title>
+  <g fill="#ffab70">
+    <path fill-rule="evenodd" d="M7 2H29L31 4V12L29 14H27V17L24 14H12L9 17V14H7L5 12V4ZM11 6.5V9.5H14V6.5ZM16.5 6.5V9.5H19.5V6.5ZM22 6.5V9.5H25V6.5Z"/>
+    <path fill-rule="evenodd" d="M2 19H15L16 20V29L15 30H11V32H13V34H4V32H6V30H2L1 29V20ZM3.5 21.5V27.5H13.5V21.5Z"/>
+    <path fill-rule="evenodd" transform="translate(19 0)" d="M2 19H15L16 20V29L15 30H11V32H13V34H4V32H6V30H2L1 29V20ZM3.5 21.5V27.5H13.5V21.5Z" opacity=".55"/>
+  </g>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(42 11)" d="M0 2 2 0H9L11 2V12L9 14H2L0 12ZM3 3V11H8V3Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(55 11)" d="M0 4H8L10 6V12L8 14H3V18H0ZM3 7V11H7V7Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(67 11)" d="M0 6 2 4H8L10 6V10H3V11.5H10V14H2L0 12ZM3 6.5V8H7V6.5Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(79 11)" d="M0 4H8L10 6V14H7V7H3V14H0Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(91 11)" d="M0 2 2 0H9L11 2V5H8V3H3V11H8V9H11V12L9 14H2L0 12Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(104 11)" d="M0 6 2 4H8L10 6V12L8 14H2L0 12ZM3 7V11H7V7Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(116 11)" d="M7 0H10V14H2L0 12V6L2 4H7ZM3 7V11H7V7Z"/>
+  <path fill="#f0f6ff" fill-rule="evenodd" transform="translate(128 11)" d="M0 6 2 4H8L10 6V10H3V11.5H10V14H2L0 12ZM3 6.5V8H7V6.5Z"/>
+  <path fill="#ffab70" fill-rule="evenodd" transform="translate(146 11)" d="M0 0H11V3H7V14H4V3H0Z"/>
+  <path fill="#ffab70" fill-rule="evenodd" transform="translate(159 11)" d="M0 6 2 4H8L10 6V10H3V11.5H10V14H2L0 12ZM3 6.5V8H7V6.5Z"/>
+  <path fill="#ffab70" fill-rule="evenodd" transform="translate(171 11)" d="M0 6 2 4H10V14H2L0 12ZM3 7V11H7V7Z"/>
+  <path fill="#ffab70" fill-rule="evenodd" transform="translate(183 11)" d="M0 4H11L13 6V14H10V7H8V14H5V7H3V14H0Z"/>
+  <path fill="#ffab70" fill-rule="evenodd" transform="translate(198 11)" d="M2 4H10V7H3V7.6H8L10 9.6V12L8 14H0V11H7V10.4H2L0 8.4V6Z"/>
+</svg>
