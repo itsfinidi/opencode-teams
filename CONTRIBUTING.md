@@ -40,6 +40,8 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
   sees the other's conversations, also after stopping and starting them again.
 - `node dev/lab/model.mjs` writes in OpenCode and looks for it in what the model
   gets. The model is a made-up one on your machine that keeps every request.
+- `node dev/lab/outbound.mjs` takes a conversation to the other OpenCode with the
+  first one off, looks at what the model gets there, and tries to take it back.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.

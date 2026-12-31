@@ -2,7 +2,7 @@
 // disposable profile under /tmp/opencode: its own HOME, XDG folders, ports, database, made-up
 // model and copy of a sample project. Stopping one keeps its data; close() deletes it.
 import { execFile } from "node:child_process"
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
 import { userInfo } from "node:os"
@@ -269,19 +269,22 @@ export const leftovers = () => (existsSync(BASE) ? readdirSync(BASE).filter((nam
 const SIGNALS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 }
 
 /**
- * Runs `body({ A, B })` with the computers `wanted` describes, all stopped. However it ends,
- * they are stopped and deleted and the real OpenCode folders are compared with how they were.
+ * Runs `body({ A, B }, exchange)` with the computers `wanted` describes, all stopped, and an
+ * empty folder that stands for what they share. However it ends, all of it is stopped and
+ * deleted and the real OpenCode folders are compared with how they were.
  * Returns what `body` returns and what changed in the real folders by the user's own OpenCode.
  */
 export async function withComputers(wanted, body) {
   const before = snapshotRealFolders()
   const computers = {}
+  let exchange
   let creating
   let ending
   const end = () => (ending ??= (async () => {
     const problems = []
     await creating?.catch(() => {}) // one that could not be created has deleted itself
     for (const computer of Object.values(computers)) await computer.close().catch((error) => problems.push(error.message))
+    if (exchange) await rm(exchange, { recursive: true, force: true }).catch((error) => problems.push(error.message))
     const { changed, ignored } = compareRealFolders(before, snapshotRealFolders())
     if (changed.length) problems.push(`The real OpenCode folders changed:\n${changed.join("\n")}`)
     if (problems.length) throw new Error(problems.join("\n"))
@@ -296,6 +299,8 @@ export async function withComputers(wanted, body) {
     let result
     let failure
     try {
+      mkdirSync(BASE, { recursive: true })
+      exchange = mkdtempSync(join(BASE, `${PREFIX}exchange-`))
       const names = Object.keys(wanted)
       const ports = await freePorts(names.length * 2)
       for (const [i, name] of names.entries()) {
@@ -304,7 +309,7 @@ export async function withComputers(wanted, body) {
         await creating
       }
       if (ending) return await new Promise(() => {}) // the signal's handler ends the process
-      result = await body(computers)
+      result = await body(computers, exchange)
     } catch (error) {
       failure = error
     }
