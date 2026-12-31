@@ -63,3 +63,18 @@ test("a difference is a verdict, and a run that did not finish leaves no evidenc
   evidence("sample", folder)
   assert.equal(existsSync(first.file), false)
 })
+
+test("a verdict is partial only if all that fails is a limit", (t) => {
+  t.mock.method(console, "log", () => {})
+  const folder = mkdtempSync(join(tmpdir(), "teams-evidence-"))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const verdict = (...checks) => {
+    const report = evidence("sample", folder)
+    for (const check of checks) report[check[0]]("something", 1, check[1])
+    report.save({})
+    return JSON.parse(readFileSync(report.file, "utf8")).verdict
+  }
+  assert.equal(verdict(["check", 1], ["limit", 1]), "cumple")
+  assert.equal(verdict(["check", 1], ["limit", 2]), "cumple en parte")
+  assert.equal(verdict(["check", 2], ["limit", 2]), "no cumple")
+})

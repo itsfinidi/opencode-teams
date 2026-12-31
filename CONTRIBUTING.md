@@ -48,12 +48,16 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
 - `node dev/lab/safety.mjs` checks that receiving runs no tool, asks the model
   nothing and brings no permission, and says in which parts of a conversation each
   sensitive thing is, whole and with two ways of leaving things out.
-- `node dev/lab/automatic.mjs` does the same by itself: each OpenCode is only
-  opened, written in and closed, and a plugin of the lab (`dev/lab/plugin/`)
-  delivers and receives. It is not Teams, and it is not meant to be installed. It
-  opens the real terminal, which needs Python with `pyte` (`TEAMS_LAB_PYTHON` names
-  it), and OpenCode Desktop if there is `gnome-shell`; otherwise it says Desktop was
-  not checked.
+- `node dev/lab/fidelity.mjs` makes a table of what is kept, summarised, omitted or
+  fails in five conversations that are hard to move: compacted, with attachments,
+  with a model the other OpenCode does not have, with a child session and with an
+  answer that was cut.
+- `node dev/lab/automatic.mjs` does the same as `handover.mjs` by itself: each
+  OpenCode is only opened, written in and closed, and a plugin of the lab
+  (`dev/lab/plugin/`) delivers and receives. It is not Teams, and it is not meant to
+  be installed. It opens the real terminal, which needs Python with `pyte`
+  (`TEAMS_LAB_PYTHON` names it), and OpenCode Desktop if there is `gnome-shell`;
+  otherwise it says Desktop was not checked.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.
