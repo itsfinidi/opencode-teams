@@ -8,19 +8,13 @@ import { join } from "node:path"
 import { leftovers, sameVersion, withComputers } from "./computers.mjs"
 import { evidence } from "./evidence.mjs"
 import { textOf, times } from "./provider.mjs"
+import { placesOf } from "./versions.mjs"
 
 const report = evidence("outbound")
 const older = leftovers()
 /** One per turn, to find it and count it. The made-up model never says them. */
 const [AGREED, READ, ASKED, CHANGED] = ["marker-fennel", "marker-garnet", "marker-hazel", "marker-indigo"]
 const IMPORT = "/api/experimental/session/import"
-
-/** Where `text` is inside `value`, as paths such as `2.content.0.text`. */
-function placesOf(text, value, at = []) {
-  if (typeof value === "string") return value.includes(text) ? [at.join(".")] : []
-  if (value === null || typeof value !== "object") return []
-  return Object.entries(value).flatMap(([key, each]) => placesOf(text, each, [...at, key]))
-}
 
 /** Another valid id: the same one with its last character changed. */
 const otherID = (id) => id.slice(0, -1) + (id.endsWith("0") ? "1" : "0")

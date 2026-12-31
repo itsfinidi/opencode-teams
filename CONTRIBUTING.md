@@ -42,6 +42,9 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
   gets. The model is a made-up one on your machine that keeps every request.
 - `node dev/lab/outbound.mjs` takes a conversation to the other OpenCode with the
   first one off, looks at what the model gets there, and tries to take it back.
+- `node dev/lab/handover.mjs` takes a conversation there, back and there again. Each
+  time it is imported as another one, checked, and only then the earlier one is
+  archived.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.
