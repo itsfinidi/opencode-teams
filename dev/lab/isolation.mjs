@@ -17,7 +17,7 @@ const { result, ignored } = await withComputers({ A: { project: "work/shop" }, B
 
   const projects = {}
   const create = async (computer, title) => {
-    const session = await computer.api("POST", "/api/session", { title, location: { directory: computer.project } })
+    const session = await computer.createSession(title)
     report.check(`${computer.name}'s session is in its own copy of the project`, computer.project, session.location.directory)
     projects[computer.name] = session.projectID
     return session.id
