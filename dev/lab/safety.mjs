@@ -6,10 +6,10 @@ import { createHash, randomUUID } from "node:crypto"
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { release, type } from "node:os"
 import { join } from "node:path"
+import { relayOf } from "./by-hand.mjs"
 import { leftovers, sameVersion, until, withComputers } from "./computers.mjs"
 import { evidence } from "./evidence.mjs"
 import { ATTACHMENT_NOTE, OUTPUT_NOTE, whereIs, withoutAttachmentsAndOutputs } from "./exclusions.mjs"
-import { createRelay } from "./plugin/relay.mjs"
 import { times } from "./provider.mjs"
 import { delivery, incoming, marked, markOf, placesOf, withNewIDs } from "./versions.mjs"
 
@@ -44,14 +44,7 @@ const { result, ignored } = await withComputers({ A: { project: "work/shop" }, B
   const here = (computer) => `location%5Bdirectory%5D=${encodeURIComponent(computer.project)}`
   const waiting = (computer) => computer.api("GET", `/api/permission/request?${here(computer)}`)
   const saved = async (computer) => (await computer.api("GET", `/api/permission/saved?${here(computer)}`)).map(({ action, resource }) => ({ action, resource }))
-  const relay = (computer, notes) => createRelay({
-    api: async (...request) => {
-      const { status, body } = await computer.request(...request)
-      if (status > 299) throw new Error(`${request[0]} ${request[1]}: ${status} ${JSON.stringify(body).slice(0, 200)}`)
-      return body
-    },
-    exchange, directory: computer.project, project: projectID, note: (what, facts) => notes.push({ what, ...facts }),
-  })
+  const relay = (computer, notes) => relayOf(computer, { exchange, project: projectID, notes })
 
   /** Sends a message and answers `decision` to each permission it asks for. Returns what it asked. */
   const say = async (computer, id, text, decision) => {
