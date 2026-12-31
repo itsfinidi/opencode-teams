@@ -45,6 +45,12 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
 - `node dev/lab/handover.mjs` takes a conversation there, back and there again. Each
   time it is imported as another one, checked, and only then the earlier one is
   archived.
+- `node dev/lab/automatic.mjs` does the same by itself: each OpenCode is only
+  opened, written in and closed, and a plugin of the lab (`dev/lab/plugin/`)
+  delivers and receives. It is not Teams, and it is not meant to be installed. It
+  opens the real terminal, which needs Python with `pyte` (`TEAMS_LAB_PYTHON` names
+  it), and OpenCode Desktop if there is `gnome-shell`; otherwise it says Desktop was
+  not checked.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.

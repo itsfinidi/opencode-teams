@@ -1,0 +1,6 @@
+id = "teams-lab"
+name = "Teams lab"
+version = "0.0.0"
+contract = "1.22"
+description = "Asks the server part to receive when the app opens"
+capabilities = ["server-rpc"]
