@@ -1,6 +1,6 @@
 // Made-up computers for the checks that run the real OpenCode (Linux only). Each one is a
-// disposable profile under /tmp/opencode: its own HOME, XDG folders, ports, database and
-// copy of a sample project. Stopping one keeps its data; close() deletes it.
+// disposable profile under /tmp/opencode: its own HOME, XDG folders, ports, database, made-up
+// model and copy of a sample project. Stopping one keeps its data; close() deletes it.
 import { execFile } from "node:child_process"
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
@@ -8,10 +8,20 @@ import { createServer } from "node:net"
 import { userInfo } from "node:os"
 import { isAbsolute, join, relative, sep } from "node:path"
 import { promisify } from "node:util"
+import { startProvider } from "./provider.mjs"
 import { compareRealFolders, realFolders, snapshotRealFolders } from "./real-folders.mjs"
 
 const run = promisify(execFile)
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+
+/** Waits until `read` gives something true and returns it. */
+export async function until(what, read, seconds = 15) {
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(50)) {
+    const value = await read()
+    if (value) return value
+  }
+  throw new Error(`Waited ${seconds} s and it did not happen: ${what}`)
+}
 
 export const BASE = "/tmp/opencode"
 export const PREFIX = "teams-lab-"
@@ -102,6 +112,7 @@ async function createComputer({ name, project, cli = CLI, ports: [server, model]
   const work = join(root, project)
   const uid = userInfo().uid
   let closing = false
+  let provider
 
   /** Processes that carry this computer's HOME, also the ones that left their process group. */
   function pids() {
@@ -140,6 +151,19 @@ async function createComputer({ name, project, cli = CLI, ports: [server, model]
       const reply = await request(method, path, body)
       if (reply.status < 200 || reply.status > 299) throw new Error(`${name}: ${method} ${path}: ${reply.status} ${JSON.stringify(reply.body).slice(0, 300)}`)
       return reply.body?.data ?? reply.body
+    },
+    /** Its made-up model, that keeps what it is asked. It is on until close(), also with the computer off. */
+    get model() {
+      return provider
+    },
+    createSession: (title) => computer.api("POST", "/api/session", { ...(title ? { title } : {}), location: { directory: work } }),
+    /** Sends a message, waits until the agent stops and returns how it ended: "succeeded" if all went well. */
+    async say(session, text) {
+      const { id } = await computer.api("POST", `/api/session/${session}/prompt`, { text })
+      return until(`${name} answers`, async () => {
+        const [last, ...rest] = await computer.api("GET", `/api/session/${session}/message?limit=100&order=desc`)
+        return last?.type === "idle" && rest.some((message) => message.id === id) && last.outcome
+      })
     },
     version: async () => (await exec(cli, ["--version"])).stdout.trim().replace(/^opencode v?/, ""),
     /** What the server that is running says of itself. */
@@ -182,7 +206,11 @@ async function createComputer({ name, project, cli = CLI, ports: [server, model]
     },
     async close() {
       closing = true
-      await computer.stop()
+      try {
+        await computer.stop()
+      } finally {
+        await provider?.close()
+      }
       if (!isInside(BASE, root) || !existsSync(join(root, MARKER))) throw new Error(`Refusing to delete ${root}: not a lab profile`)
       await rm(root, { recursive: true, force: true, maxRetries: 3 })
     },
@@ -195,6 +223,7 @@ async function createComputer({ name, project, cli = CLI, ports: [server, model]
     for (const dir of [".config/opencode", ".local/share/opencode", ".local/state", ".cache", "bin", "tmp"]) await mkdir(join(root, dir), { recursive: true })
     await mkdir(env.XDG_RUNTIME_DIR, { mode: 0o700 })
     await symlink(cli, join(root, "bin/opencode"))
+    provider = await startProvider({ name, port: model })
     await writeConfig(computer)
     await exec(cli, ["service", "set", "port", String(server)])
     await sampleProject(computer)
@@ -205,7 +234,7 @@ async function createComputer({ name, project, cli = CLI, ports: [server, model]
   return computer
 }
 
-/** The only model is one on this machine. If nothing listens there, asking it fails and nothing leaves. */
+/** The only model is the made-up one, on this machine: nothing leaves. */
 async function writeConfig({ env, ports }) {
   const config = {
     $schema: "https://opencode.ai/config.json",

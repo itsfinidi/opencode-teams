@@ -38,6 +38,8 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
 
 - `node dev/lab/isolation.mjs` starts two OpenCode at once and checks that neither
   sees the other's conversations, also after stopping and starting them again.
+- `node dev/lab/model.mjs` writes in OpenCode and looks for it in what the model
+  gets. The model is a made-up one on your machine that keeps every request.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.
