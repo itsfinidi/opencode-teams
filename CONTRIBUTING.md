@@ -28,10 +28,19 @@ Rules the idea, and later the code, must keep:
 
 ### Checks in the real apps
 
-Checks that run the real OpenCode will live in `dev/`. They must use a disposable
+Checks that run the real OpenCode live in `dev/`. They must use a disposable
 profile and invented conversations, never your own profile or a running OpenCode
 they did not start. Report their results separately from the tests, and say what
 was not checked.
+
+They need Linux, Git and OpenCode Desktop, whose command line program they run;
+`TEAMS_LAB_CLI` names another one.
+
+- `node dev/lab/isolation.mjs` starts two OpenCode at once and checks that neither
+  sees the other's conversations, also after stopping and starting them again.
+
+A check ends with 0 when it could see what happens, even if it is not what was
+expected: read its verdict.
 
 ### Guides
 
