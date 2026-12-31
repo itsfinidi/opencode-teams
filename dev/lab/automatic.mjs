@@ -3,13 +3,13 @@
 //
 // Ends with 0 if it could see what happens, whatever the verdict, and with 1 if it could not.
 import { randomUUID } from "node:crypto"
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { release, type } from "node:os"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { leftovers, sameVersion, until, withComputers } from "./computers.mjs"
 import { desktopOf } from "./desktop.mjs"
 import { evidence } from "./evidence.mjs"
+import { install, notesOf as notes } from "./installed.mjs"
 import { times } from "./provider.mjs"
 import { findPython, terminalOf } from "./terminal.mjs"
 import { fingerprint, marked, markOf, movedOn } from "./versions.mjs"
@@ -20,17 +20,6 @@ const python = findPython()
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 /** Said in the sessions without a mark. It must not reach the exchange folder. */
 const PRIVATE = { A: "marker-private-a", B: "marker-private-b" }
-
-/** Puts the lab's plugin in the computer's configuration, as a copy inside its own profile. */
-function install({ root, env }, exchange) {
-  const here = (path) => fileURLToPath(new URL(path, import.meta.url))
-  cpSync(here("plugin"), join(root, "teams/plugin"), { recursive: true })
-  cpSync(here("versions.mjs"), join(root, "teams/versions.mjs"))
-  const file = join(env.XDG_CONFIG_HOME, "opencode/opencode.json")
-  const config = JSON.parse(readFileSync(file, "utf8"))
-  config.plugins = [{ package: join(root, "teams/plugin"), options: { exchange, log: join(root, "teams/notes.jsonl") } }]
-  writeFileSync(file, JSON.stringify(config, null, 2))
-}
 
 const { result, ignored } = await withComputers({ A: { project: "work/shop" }, B: { project: "projects/laptop/shop" } }, async (computers, exchange) => {
   const { A, B } = computers
@@ -44,11 +33,6 @@ const { result, ignored } = await withComputers({ A: { project: "work/shop" }, B
   const conversation = (computer) => computer.model.requests.filter((request) => request.kind === "conversation")
   const exported = (computer, id) => computer.api("GET", `/api/experimental/session/${id}/export`)
   const listed = (computer, archived) => computer.api("GET", `/api/session?limit=100&archived=${archived}`)
-  /** What the plugin wrote down in this computer. */
-  const notes = (computer) => {
-    const file = join(computer.root, "teams/notes.jsonl")
-    return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []
-  }
 
   /** The marked conversations: what was decided, how the last one who wrote left it, and its session in each computer. */
   const shared = {}

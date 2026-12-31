@@ -1,5 +1,6 @@
 // The lab's plugin in OpenCode's server. It delivers when an answer ends and receives when it loads
 // and when a window opens. Only for the disposable computers of dev/lab.
+import { spawn } from "node:child_process"
 import { appendFileSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { createRelay } from "./relay.mjs"
@@ -26,13 +27,29 @@ async function api(method, path, body) {
   return text ? JSON.parse(text) : undefined
 }
 
+/**
+ * For the checks: TEAMS_LAB_CUT names a point of relay.mjs, and OpenCode is killed there as if the
+ * computer had gone off. With milliseconds, as in "importing:20", another process does it that much later,
+ * whatever OpenCode is doing; the plugin does not go on meanwhile.
+ */
+function cutter(note) {
+  const [wanted, milliseconds] = (process.env.TEAMS_LAB_CUT ?? "").split(":")
+  return (point) => {
+    if (point !== wanted) return
+    note("cut", { point })
+    if (milliseconds === undefined) process.kill(process.pid, "SIGKILL")
+    else spawn("sh", ["-c", 'sleep "$1"; kill -9 "$2"', "sh", String(milliseconds / 1000), String(process.pid)], { stdio: "ignore" })
+    return new Promise(() => {})
+  }
+}
+
 export default {
   id: "teams-lab",
   async setup(ctx) {
     const { exchange, log } = ctx.options
     const note = (what, facts = {}) => appendFileSync(log, `${JSON.stringify({ at: Date.now(), what, ...facts })}\n`)
     const { directory, project } = ctx.location
-    const relay = createRelay({ api, exchange, directory, project: project.id, note })
+    const relay = createRelay({ api, exchange, directory, project: project.id, note, cut: cutter(note) })
     note("loaded", { directory, exportInContext: "export" in ctx.session, importInContext: "import" in ctx.session })
 
     // What arrives while the plugin loads is told to the first window that asks.

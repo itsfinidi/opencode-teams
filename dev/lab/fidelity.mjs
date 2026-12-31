@@ -279,9 +279,9 @@ await variant("with an answer that was cut", null, async ({ A, B, fate, check, l
   fate("closed halfway: the half that was said, in A", has(after, "Half of") ? "kept" : "omitted")
   // B went on meanwhile, so A should only have to receive.
   await relay(A).receive("the check asks")
-  const refused = notes.A.findLast((note) => note.what === "not received")
-  limit("A can receive what B went on with", undefined, refused?.why)
-  fate("closed halfway in A and gone on in B: the handover back", refused ? "fails" : "kept", refused && `${refused.why}: A had asked the model by itself`)
+  const apart = notes.A.find((note) => note.what === "diverged")
+  limit("what B went on with takes the place of A's version", undefined, apart?.why)
+  fate("closed halfway in A and gone on in B: the handover back", apart ? "fails" : "kept", apart && `${apart.why}: A had asked the model by itself, and both versions are kept`)
 
   const alone = await create("Made-up restart")
   await A.say(alone, "Refunds go to the same card. marker-kale")

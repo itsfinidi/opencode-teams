@@ -59,7 +59,17 @@ function lab(t) {
   const made = (name, project = PROJECT) => {
     const each = computer(name)
     const notes = []
-    return { ...each, notes, relay: createRelay({ api: each.api, exchange, directory: `/${name}`, project, note: (what, facts) => notes.push({ what, ...facts }) }) }
+    const open = (cut) => createRelay({ api: each.api, exchange, directory: `/${name}`, project, note: (what, facts) => notes.push({ what, ...facts }), cut })
+    return {
+      ...each, notes, relay: open(),
+      /** OpenCode opened again: nothing is remembered but what is in its sessions and in the folder. */
+      reopen: () => open().receive("load"),
+      /** Does `work` with a relay that stops for good at `point`, as if the computer had gone off. */
+      cutAt: (point, work) => new Promise((resolve, reject) => {
+        const relay = open((at) => at === point && (resolve(), new Promise(() => {})))
+        work(relay).then(() => reject(new Error(`It never got to ${point}`)), reject)
+      }),
+    }
   }
   return { exchange, made, files: () => readdirSync(exchange) }
 }
@@ -129,20 +139,136 @@ test("a session with a pending undo waits, and leaves when it is settled", async
   assert.equal(files().length, 1)
 })
 
-test("a session that moved on here is left alone", async (t) => {
-  const { made } = lab(t)
+const conversations = (computer) => computer.active().map((id) => texts(computer, id).join(" · ")).sort()
+const noted = (computer, what) => computer.notes.filter((note) => note.what === what).length
+
+/** A conversation that is in both, with something new from B that A has not received. */
+async function continued(t) {
+  const { made, files, exchange } = lab(t)
   const [A, B] = [made("a"), made("b")]
   A.create("ses_one", mark("ses_one"))
+  A.sessions.get("ses_one").info.title = "Returns"
   A.say("ses_one", "17 days")
   await A.relay.deliver("ses_one")
   await B.relay.receive("load")
   const [inB] = B.active()
   B.say(inB, "21 days")
   await B.relay.deliver(inB)
-  A.say("ses_one", "30 days")
-  assert.equal(await A.relay.receive("load"), 0)
-  assert.deepEqual(A.active(), ["ses_one"])
-  assert.equal(A.notes.find((each) => each.what === "not received").why, "both moved on")
+  return { A, B, inB, files, exchange }
+}
+
+for (const point of ["before renaming", "before marking"]) {
+  test(`a delivery cut ${point} is finished when it opens again, and leaves one version`, async (t) => {
+    const { made, files } = lab(t)
+    const [A, B] = [made("a"), made("b")]
+    A.create("ses_one", mark("ses_one"))
+    A.say("ses_one", "17 days")
+    await A.cutAt(point, (relay) => relay.deliver("ses_one"))
+    assert.equal(noted(A, "delivered"), 0, "a cut is not a success")
+    A.say("ses_one", "Written before it could finish")
+    for (let i = 0; i < 2; i++) assert.equal(await A.reopen(), 0)
+    assert.deepEqual(files().filter((name) => !name.endsWith(".json")), [])
+    assert.equal(await B.relay.receive("load"), 1)
+    assert.deepEqual(conversations(B), ["17 days · Written before it could finish"])
+    assert.deepEqual([noted(A, "diverged"), noted(B, "diverged")], [0, 0])
+  })
+}
+
+test("a delivery that was cut, and that the other computer went on with, is received", async (t) => {
+  const { made } = lab(t)
+  const [A, B] = [made("a"), made("b")]
+  A.create("ses_one", mark("ses_one"))
+  A.say("ses_one", "17 days")
+  await A.cutAt("before marking", (relay) => relay.deliver("ses_one"))
+  await B.relay.receive("load")
+  B.say(B.active()[0], "21 days")
+  await B.relay.deliver(B.active()[0])
+  assert.equal(await A.reopen(), 1)
+  assert.deepEqual(conversations(A), ["17 days · 21 days"])
+})
+
+for (const point of ["importing", "before archiving", "before settling"]) {
+  test(`a reception cut ${point} is finished when it opens again, and leaves one version`, async (t) => {
+    const { A } = await continued(t)
+    await A.cutAt(point, (relay) => relay.receive("load"))
+    assert.equal(noted(A, "received"), point === "before settling" ? 1 : 0, "it is only told once it is checked and the earlier one is archived")
+    for (let i = 0; i < 2; i++) await A.reopen()
+    assert.deepEqual(conversations(A), ["17 days · 21 days"])
+    assert.deepEqual(texts(A, "ses_one"), ["17 days"])
+    assert.equal(noted(A, "diverged"), 0)
+    assert.equal(A.sessions.size, 2)
+  })
+}
+
+test("half a copy that a cut left is archived, and received again", async (t) => {
+  const { A } = await continued(t)
+  computer.loses = true
+  t.after(() => delete computer.loses)
+  await A.cutAt("before archiving", (relay) => relay.receive("load")).catch(() => {}) // it sees by itself that it is not complete
+  await A.cutAt("importing", (relay) => relay.receive("load"))
+  delete computer.loses
+  assert.equal(await A.reopen(), 1)
+  assert.deepEqual(conversations(A), ["17 days · 21 days"])
+  assert.equal([...A.sessions.values()].filter((each) => each.info.title === "Returns (incomplete copy)" && each.info.time.archived).length, 2)
+})
+
+test("a copy that a cut left is finished even if a newer version has come since", async (t) => {
+  const { A, B, inB } = await continued(t)
+  await A.cutAt("before archiving", (relay) => relay.receive("load"))
+  B.say(inB, "Not 21: 30 days")
+  await B.relay.deliver(inB)
+  await A.reopen()
+  assert.deepEqual(conversations(A), ["17 days · 21 days · Not 21: 30 days"])
+  assert.equal(noted(A, "diverged"), 0)
+})
+
+test("if both moved on, both stay active and whole in each computer, and it is told once", async (t) => {
+  const { A, B, inB } = await continued(t)
+  A.say("ses_one", "14 days")
+  for (let i = 0; i < 3; i++) assert.equal(await A.reopen(), 0)
+  assert.deepEqual(conversations(A), ["17 days · 14 days", "17 days · 21 days"])
+  assert.deepEqual(A.active().map((id) => A.sessions.get(id).info.title), ["Returns", "Returns (other version)"])
+  assert.equal(noted(A, "diverged"), 1)
+  for (let i = 0; i < 3; i++) await B.reopen()
+  assert.deepEqual(conversations(B), ["17 days · 14 days", "17 days · 21 days"])
+  assert.deepEqual(B.active().map((id) => B.sessions.get(id).info.title), ["Returns", "Returns (other version)"])
+  assert.equal(noted(B, "diverged"), 1)
+
+  // From there each one goes on by itself, and keeps the title it has in each computer.
+  B.say(inB, "Said in B's")
+  await B.relay.deliver(inB)
+  assert.equal(await A.reopen(), 1)
+  assert.deepEqual(conversations(A), ["17 days · 14 days", "17 days · 21 days · Said in B's"])
+  assert.deepEqual(A.active().map((id) => A.sessions.get(id).info.title), ["Returns", "Returns (other version)"])
+  const other = A.active()[1]
+  A.say(other, "Said in A")
+  await A.relay.deliver(other)
+  assert.equal(await B.reopen(), 1)
+  assert.deepEqual(conversations(B), ["17 days · 14 days", "17 days · 21 days · Said in B's · Said in A"])
+  assert.deepEqual(B.active().map((id) => B.sessions.get(id).info.title).sort(), ["Returns", "Returns (other version)"])
+  assert.deepEqual([noted(A, "diverged"), noted(B, "diverged")], [1, 1])
+})
+
+for (const point of ["importing", "before settling"]) {
+  test(`both moved on and the reception is cut ${point}: no more copies, and none is archived`, async (t) => {
+    const { A } = await continued(t)
+    A.say("ses_one", "14 days")
+    await A.cutAt(point, (relay) => relay.receive("load"))
+    for (let i = 0; i < 2; i++) await A.reopen()
+    assert.deepEqual(conversations(A), ["17 days · 14 days", "17 days · 21 days"])
+    assert.ok(noted(A, "diverged") >= 1, "better told twice than never")
+    assert.equal(A.sessions.size, 2)
+  })
+}
+
+test("the earlier version is not archived if something was written in it after a cut", async (t) => {
+  const { A } = await continued(t)
+  await A.cutAt("before archiving", (relay) => relay.receive("load"))
+  A.say("ses_one", "14 days")
+  for (let i = 0; i < 2; i++) await A.reopen()
+  assert.deepEqual(conversations(A), ["17 days · 14 days", "17 days · 21 days"])
+  assert.deepEqual(A.active().map((id) => A.sessions.get(id).info.title), ["Returns", "Returns (other version)"])
+  assert.equal(noted(A, "diverged"), 1)
 })
 
 test("a copy that is not complete never takes the place of the earlier version", async (t) => {
