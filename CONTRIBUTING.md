@@ -58,6 +58,10 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
   be installed. It opens the real terminal, which needs Python with `pyte`
   (`TEAMS_LAB_PYTHON` names it), and OpenCode Desktop if there is `gnome-shell`;
   otherwise it says Desktop was not checked.
+- `node dev/lab/interruptions.mjs` kills OpenCode while the plugin delivers, imports
+  and archives, opens it again and looks for one active version. If both computers
+  wrote, it looks for the two versions, whole, and for one notice. It opens the real
+  terminal too.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.
