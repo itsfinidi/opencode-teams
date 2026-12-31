@@ -45,6 +45,9 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
 - `node dev/lab/handover.mjs` takes a conversation there, back and there again. Each
   time it is imported as another one, checked, and only then the earlier one is
   archived.
+- `node dev/lab/safety.mjs` checks that receiving runs no tool, asks the model
+  nothing and brings no permission, and says in which parts of a conversation each
+  sensitive thing is, whole and with two ways of leaving things out.
 - `node dev/lab/automatic.mjs` does the same by itself: each OpenCode is only
   opened, written in and closed, and a plugin of the lab (`dev/lab/plugin/`)
   delivers and receives. It is not Teams, and it is not meant to be installed. It
