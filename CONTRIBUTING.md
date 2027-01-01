@@ -20,6 +20,8 @@ uses it but its tests:
 
 - `src/versions.mjs` says how a conversation is stored: each version adds only what
   is new, and what is read is checked before it is used.
+- `src/destinations/` has the places where it can be stored. So far, a folder. What
+  any of them must do is in `tests/destinations.mjs`.
 
 Rules the idea, and later the code, must keep:
 
