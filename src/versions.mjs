@@ -34,6 +34,7 @@ const isCount = (value) => Number.isSafeInteger(value) && value >= 0
 /** The folder is how the file starts. */
 const NAME = new RegExp(`^conversations/(${UUID})/(?:versions/(..)/(?=\\2)(${UUID})\\.json|messages/(..)/(?=\\4)${HASH}\\.json|blobs/(..)/(?=\\5)${HASH})$`)
 const nameOf = (conversation, folder, id) => `conversations/${conversation}/${folder}/${id.slice(0, 2)}/${id}${folder === "blobs" ? "" : ".json"}`
+export const messageName = (conversation, hash) => nameOf(conversation, "messages", hash)
 
 /**
  * Throws if it is not so. The `code` is "altered" if something is missing or is not what it says,
@@ -147,9 +148,10 @@ export const movedOn = (session) => fingerprint(session) !== markOf(session.info
 // Versions
 
 /** What is said of a session, without what is only of one computer. In a shared space, also without what other plugins noted. */
-function travelling({ id: _, projectID, location, subpath, permissions, metadata, ...info }, kind) {
+function travelling({ id: _, projectID, location, subpath, permissions, metadata, time, ...info }, kind) {
   const rest = isObject(metadata) ? marked(metadata) : {}
-  return { ...info, ...(kind === "personal" && Object.keys(rest).length ? { metadata: rest } : {}) }
+  const { archived, ...dates } = isObject(time) ? time : {}
+  return { ...info, time: dates, ...(kind === "personal" && Object.keys(rest).length ? { metadata: rest } : {}) }
 }
 
 /**
