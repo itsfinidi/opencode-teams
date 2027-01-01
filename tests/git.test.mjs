@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { devNull, tmpdir } from "node:os"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -10,8 +10,9 @@ import { pathToFileURL } from "node:url"
 import { codeOf, git, run } from "../src/destinations/git.mjs"
 import { battery, code, files, versionsIn } from "./destinations.mjs"
 
-// What whoever runs the tests has set for Git does not count.
-Object.assign(process.env, { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull })
+// What whoever runs the tests has set for Git does not count. Git understands this name on Windows too.
+const NOTHING = "/dev/null"
+Object.assign(process.env, { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: NOTHING })
 
 const never = new Promise(() => {})
 const isNetwork = ([command]) => command === "fetch" || command === "push"
@@ -169,7 +170,7 @@ test("git: no hook runs, neither of this computer nor of a repository in a folde
   const config = join(root, "config")
   writeFileSync(config, `[core]\n\thooksPath = ${hooks}\n`)
   process.env.GIT_CONFIG_GLOBAL = config
-  t.after(() => (process.env.GIT_CONFIG_GLOBAL = devNull))
+  t.after(() => (process.env.GIT_CONFIG_GLOBAL = NOTHING))
   const A = open()
   await A.create("personal")
   await A.publish(files(["17 days"]))
@@ -182,7 +183,7 @@ test("git: the settings of this computer cannot take an address to a transport t
   const config = join(root, "config")
   writeFileSync(config, '[url "http://127.0.0.1:1/"]\n\tinsteadOf = https://example.com/\n')
   process.env.GIT_CONFIG_GLOBAL = config
-  t.after(() => (process.env.GIT_CONFIG_GLOBAL = devNull))
+  t.after(() => (process.env.GIT_CONFIG_GLOBAL = NOTHING))
   await assert.rejects(git("https://example.com/returns.git", join(root, "mine")).refresh(), /'http' not allowed/)
 })
 
