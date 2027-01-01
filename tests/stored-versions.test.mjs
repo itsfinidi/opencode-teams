@@ -199,6 +199,14 @@ test("a message that changes after it was stored is new, and so is all that foll
   assert.deepEqual(texts(await space.open(version)), ["One", "Two, and a half", "Three"])
 })
 
+test("a first version keeps nothing, whatever it is told: nobody could find what it kept", async () => {
+  const space = memory()
+  const talk = session([said("msg_a", "17 days")])
+  const known = hashesOf(space.publish(talk).version, space.versions)
+  const { version } = memory().publish(session([said("msg_a", "17 days")]), { known })
+  assert.deepEqual([version.parents, version.keeps, version.adds], [[], 0, known])
+})
+
 test("only a marked session is stored, and not with an undo that is pending", () => {
   const options = { kind: "personal", author, opencode: "2.7.0" }
   assert.throws(() => pack(session(linked(), { metadata: {} }), options), /not marked/)

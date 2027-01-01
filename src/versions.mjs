@@ -165,7 +165,9 @@ export function pack(session, { kind, known = [], author: { person, device }, op
   if (info.revert) throw new Error(`${info.id} has an undo that is pending`)
   const { conversation } = mark
   const messages = storedMessages(session, conversation)
-  const changed = messages.findIndex(({ hash }, i) => hash !== known[i])
+  // Without the version they come from, nobody could find them.
+  const kept = mark.version ? known : []
+  const changed = messages.findIndex(({ hash }, i) => hash !== kept[i])
   const keeps = changed === -1 ? messages.length : changed
   const added = messages.slice(keeps)
   const version = {
