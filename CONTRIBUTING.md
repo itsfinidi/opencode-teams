@@ -15,6 +15,12 @@ behave in an issue before implementation.
 Use Node.js 24 and run `npm test`. There is nothing to install first: the tests
 use only what comes with Node.js.
 
+What Teams will be built with starts in `src/`. It is not a plugin yet, and nothing
+uses it but its tests:
+
+- `src/versions.mjs` says how a conversation is stored: each version adds only what
+  is new, and what is read is checked before it is used.
+
 Rules the idea, and later the code, must keep:
 
 - Only the conversations a person marks leave their computer. A new one starts
