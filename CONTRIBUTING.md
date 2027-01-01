@@ -20,8 +20,9 @@ uses it but its tests:
 
 - `src/versions.mjs` says how a conversation is stored: each version adds only what
   is new, and what is read is checked before it is used.
-- `src/destinations/` has the places where it can be stored. So far, a folder. What
-  any of them must do is in `tests/destinations.mjs`.
+- `src/destinations/` has the places where it can be stored: a folder and a Git
+  repository. What any of them must do is in `tests/destinations.mjs`. The tests use
+  a repository on the same disk, never one on a server.
 
 Rules the idea, and later the code, must keep:
 

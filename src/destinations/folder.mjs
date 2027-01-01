@@ -1,20 +1,15 @@
 // A space in a folder: of this computer, of a NAS or of anything that shows its files as a folder.
-//
-// Any destination has the same functions, and `tests/destinations.mjs` says what they must do. Their
-// errors have a `code`: "offline" if the space cannot be reached, "denied" if there is no permission,
-// "altered" if it is not the space it was, "unsupported" if it is of a newer Teams and "failed" for the
-// rest. None of them means that something was stored.
+// What its functions do is in `common.mjs`.
 import { randomUUID } from "node:crypto"
 import * as promises from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { isName, newSpace, readSpace, SPACE_FILE } from "../versions.mjs"
+import { isProblem, needName, needVersion, problem } from "./common.mjs"
 
 const CODES = {
   ...Object.fromEntries(["ENOENT", "ENOTDIR", "EHOSTDOWN", "EHOSTUNREACH", "ENETDOWN", "ENETUNREACH", "ENOTCONN", "ESTALE", "ETIMEDOUT"].map((each) => [each, "offline"])),
   ...Object.fromEntries(["EACCES", "EPERM", "EROFS"].map((each) => [each, "denied"])),
 }
-const OURS = new Set(["offline", "denied", "altered", "unsupported", "failed"])
-const problem = (code, message, cause) => Object.assign(new Error(message, { cause }), { code })
 /** Files written at the same time. */
 const TOGETHER = 16
 
@@ -27,7 +22,7 @@ export function folder(root, { fs = promises } = {}) {
     try {
       return await work()
     } catch (error) {
-      throw OURS.has(error?.code) ? error : problem(CODES[error?.code] ?? "failed", `The folder ${root} could not be used: ${error?.message ?? error}`, error)
+      throw isProblem(error) ? error : problem(CODES[error?.code] ?? "failed", `The folder ${root} could not be used: ${error?.message ?? error}`, error)
     }
   }
 
@@ -87,10 +82,8 @@ export function folder(root, { fs = promises } = {}) {
   }
 
   return {
-    /** What the space is now, or nothing if nobody has started it. */
     refresh: () => told(space),
 
-    /** Starts a space of this kind, unless there is one already. Returns the one there is. */
     create: (kind) => told(async () => {
       const there = await space()
       if (there) return there
@@ -104,7 +97,6 @@ export function folder(root, { fs = promises } = {}) {
       return space()
     }),
 
-    /** The names of what is stored that start with `prefix`, in order. */
     list: (prefix) => told(async () => {
       await needSpace()
       const found = []
@@ -120,21 +112,15 @@ export function folder(root, { fs = promises } = {}) {
       return found.sort()
     }),
 
-    /** The content of a file, or nothing if it is not there. */
     read: (name) => told(async () => {
-      if (!isName(name)) throw problem("failed", "That is not the name of something stored")
+      needName(name)
       const content = await ifThere(fs.readFile(pathOf(name)))
       if (!content) await needSpace()
       return content
     }),
 
-    /**
-     * Stores what `pack` gives, with the version at the end: until it is there, nobody looks for the
-     * rest. What is already there stays as it is. When it returns, all of it is on the disk.
-     */
     publish: (files) => told(async () => {
-      const isVersion = ([name]) => name.includes("/versions/")
-      if (!files.every(([name]) => isName(name) && name !== SPACE_FILE) || files.findIndex(isVersion) !== files.length - 1 || !files.length) throw problem("failed", "That is not a version with its messages")
+      needVersion(files)
       await needSpace()
       const made = new Set()
       for (const [name] of files) await makeFolders(name, made)
