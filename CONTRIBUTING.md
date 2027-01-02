@@ -24,8 +24,10 @@ uses it but its tests:
   repository. What any of them must do is in `tests/destinations.mjs`. The tests use
   a repository on the same disk, never one on a server.
 - `src/relay.mjs` decides what to deliver and what to receive, over any of those
-  places. `tests/handover.test.mjs` tries it with a made-up OpenCode, and
-  `dev/lab/repository.mjs` with the real one.
+  places, and takes a conversation to a space with other people.
+  `tests/handover.test.mjs` and `tests/share.test.mjs` try it with a made-up
+  OpenCode. `dev/lab/repository.mjs` tries the first part with the real one; sharing
+  has not been tried with it.
 
 Rules the idea, and later the code, must keep:
 

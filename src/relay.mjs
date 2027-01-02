@@ -4,7 +4,8 @@
 //
 // It can be cut anywhere. Nothing is remembered but what is in the sessions and in the spaces, and
 // every time it opens it first finishes what was left halfway.
-import { fingerprint, hashesOf, MARK, marked, markOf, messageName, movedOn, pack, readVersion, unpack } from "./versions.mjs"
+import { randomUUID } from "node:crypto"
+import { announce, fingerprint, hashesOf, MARK, marked, markOf, messageName, movedOn, pack, readVersion, unpack } from "./versions.mjs"
 
 /** How much of a name somebody gave fits in a title. */
 const NAME = 40
@@ -15,12 +16,13 @@ const sizeOf = ({ keeps, adds }) => keeps + adds.length
 
 /**
  * `api(method, path, body)` returns the body of the reply and throws if OpenCode refuses.
- * `destinations` are the spaces, one for each. `person` and `device` sign what is delivered; `opencode`
+ * `destinations` are the spaces, one for each, and `open(address)` gives the one that is at an address: the
+ * ones a conversation moved to are found in the personal space, that remembers them. `person` and `device` sign what is delivered; `opencode`
  * is its version. `directory` and `project` say where what arrives goes, and `note(what, facts)` keeps a
  * record, never with what a conversation says. `cut(point)` is for the tests: it is awaited at the
  * points where a cut could do harm.
  */
-export function createRelay({ api, destinations, person, device, opencode, directory, project, note, cut = () => {} }) {
+export function createRelay({ api, destinations, open, person, device, opencode, directory, project, note, cut = () => {} }) {
   const get = async (path) => (await api("GET", path)).data
   const infoOf = (id) => get(`/api/session/${id}`)
   const exported = (id) => get(`/api/experimental/session/${id}/export`)
@@ -29,7 +31,11 @@ export function createRelay({ api, destinations, person, device, opencode, direc
   const attempt = (doing, work) => work().catch((error) => note("failed", { doing, code: error?.code, error: String(error?.message ?? error) }))
   // One thing at a time: an answer can end while something arrives.
   let queue = Promise.resolve()
-  const inTurn = (work) => (queue = queue.then(work))
+  const inTurn = (work) => {
+    const mine = queue.then(work)
+    queue = mine.catch(() => {})
+    return mine
+  }
 
   /** Changes the mark of a session, unless somebody took it away meanwhile, and returns it. The rest of its metadata stays as it is now. */
   async function remark(id, change) {
@@ -55,31 +61,54 @@ export function createRelay({ api, destinations, person, device, opencode, direc
 
   // Spaces
 
-  /** The spaces that can be reached, by their id. */
+  /** Each space there is, with what is known of it: its id and its kind, once it has been seen or told. */
+  const spots = destinations.map((destination) => ({ destination }))
+  /** The ones that can be reached, by their id. */
   const places = new Map()
   /** A version never changes, so each one is read once. */
-  const read = new WeakMap(destinations.map((each) => [each, new Map()]))
+  const read = new WeakMap()
   /** Conversations that have something altered. Nothing is added to them. */
   const damaged = new Set()
 
-  /** Looks at what the spaces have now, or only at the ones that could not be reached. */
-  async function reach(again = destinations) {
-    for (const destination of again) {
+  /** Looks at what the spaces have now, or only at some of them. */
+  async function reach(again = spots) {
+    for (const spot of again) {
+      const { destination } = spot
       for (const [id, place] of places) if (place.destination === destination) places.delete(id)
       try {
         const space = await destination.refresh()
         if (!space) throw problem("offline", "There is no space there")
-        places.set(space.space, { destination, kind: space.kind })
+        // Others may write in it: it must not pass for the personal one, and get what is only for this person.
+        if ((spot.space ?? space.space) !== space.space || (spot.kind ?? space.kind) !== space.kind) throw problem("altered", "It is not the space that was there")
+        Object.assign(spot, { space: space.space, kind: space.kind })
+        if (!places.has(space.space)) places.set(space.space, { destination, kind: space.kind })
       } catch (error) {
-        note("unreachable", { space: destinations.indexOf(destination), code: error?.code, error: String(error?.message ?? error) })
+        note("unreachable", { space: spots.indexOf(spot), code: error?.code, error: String(error?.message ?? error) })
       }
     }
   }
-  const unreached = () => destinations.filter((each) => ![...places.values()].some(({ destination }) => destination === each))
+  const unreached = () => spots.filter(({ destination }) => ![...places.values()].some((place) => place.destination === destination))
+
+  /** The space with others that a version says, or nothing if it cannot be reached. `again` tries once more with one that could not. */
+  async function placeOf({ space, address }, again) {
+    let spot = spots.find((each) => each.space === space)
+    if (!spot) {
+      try {
+        spot = { destination: open(address), space, kind: "shared" }
+      } catch (error) {
+        return void note("unreachable", { code: error?.code, error: String(error?.message ?? error) })
+      }
+      spots.push(spot)
+      await reach([spot])
+    } else if (again && !places.has(space)) await reach([spot])
+    const place = places.get(space)
+    return place?.kind === "shared" ? place : undefined
+  }
 
   /** The names of what a place has under `prefix`, and the versions of each conversation there. */
-  async function look({ destination }, prefix = "conversations/") {
+  async function look({ destination, kind }, prefix = "conversations/") {
     const names = new Set(await destination.list(prefix))
+    if (!read.has(destination)) read.set(destination, new Map())
     const seen = read.get(destination)
     const conversations = new Map()
     for (const name of [...names].filter(isVersion)) {
@@ -93,10 +122,41 @@ export function createRelay({ api, destinations, person, device, opencode, direc
         }
       }
       const version = seen.get(name)
+      if (version.movedTo && kind !== "personal") {
+        // Only this person writes in the personal one. Here, anybody could send the others anywhere.
+        note("ignored", { name, why: "only from the personal space can a conversation move" })
+        continue
+      }
       if (!conversations.has(version.conversation)) conversations.set(version.conversation, new Map())
       conversations.get(version.conversation).set(version.version, version)
     }
     return { names, conversations }
+  }
+
+  /** The names and the versions a place has of a conversation, as they are now. */
+  async function lookAt(place, conversation) {
+    await place.destination.refresh()
+    const { names, conversations } = await look(place, `conversations/${conversation}/`)
+    return { names, versions: conversations.get(conversation) ?? new Map() }
+  }
+
+  /** These versions and the ones they come from, the nearest first. */
+  function* line(from, versions) {
+    const seen = new Set()
+    const next = [...from]
+    while (next.length) {
+      const at = next.shift()
+      if (seen.has(at)) continue
+      seen.add(at)
+      yield at
+      next.push(...(versions.get(at)?.parents ?? []))
+    }
+  }
+
+  /** The spaces this person moved a conversation to, from this version or from one it comes from. */
+  function movesFrom(version, versions) {
+    const before = new Set(line([version], versions))
+    return [...new Map([...versions.values()].filter((each) => each.movedTo && before.has(each.parents[0])).map(({ movedTo }) => [movedTo.space, movedTo])).values()]
   }
 
   /** The hashes of a version, once it is known that all its messages are there. */
@@ -114,62 +174,161 @@ export function createRelay({ api, destinations, person, device, opencode, direc
 
   // To deliver
 
-  async function deliver(id) {
+  /** A session as it can leave now, or nothing if it must not. */
+  async function leaving(id) {
+    const session = await exported(id)
+    const mark = markOf(session.info)
+    if (!mark || mark.stopped) return
+    // The export has the undone messages and the import forgets that they were undone.
+    if (session.info.revert) return void note("withheld", { session: id, why: "pending undo" })
+    return session
+  }
+
+  /** The next version of a session, for a space of this kind. */
+  function packed(session, options) {
+    const { title } = markOf(session.info)
+    // The name after a title is only for this computer, unless the person wrote another title.
+    const info = title && session.info.title === title.shown ? { ...session.info, title: title.own } : session.info
+    return pack({ ...session, info }, { author: { person, device }, opencode, ...options })
+  }
+
+  /**
+   * Delivers a session. `again` tries once more with a space that could not be reached. `late` is for one
+   * that has nothing new, but whose last version stayed behind when the conversation moved.
+   */
+  async function deliver(id, { again = false, late = false } = {}) {
     const info = await infoOf(id)
-    const mark = markOf(info)
+    let mark = markOf(info)
     // Without a mark it is not even exported. One that is still arriving has nothing to say yet.
     if (!mark || mark.stopped || mark.arriving || info.location.directory !== directory) return
-    const { conversation, space } = mark
+    const { conversation } = mark
     const waiting = (why) => note("waiting", { session: id, conversation, why })
-    const place = places.get(space)
-    if (!place) return waiting("its space cannot be reached")
     if (damaged.has(conversation)) return waiting("what is stored of it is damaged")
+    if (mark.moving) {
+      if (!(await move(id, again))) return
+      mark = markOf(await infoOf(id))
+      if (!mark) return
+    }
+    let place = places.get(mark.space)
+    if (!place) return waiting("its space cannot be reached")
     /** What is new in it, or nothing if there is nothing to deliver now. */
     async function news() {
-      const session = await exported(id)
-      const now = markOf(session.info)
-      if (!now || now.stopped) return
-      // The export has the undone messages and the import forgets that they were undone.
-      if (session.info.revert) return void note("withheld", { session: id, why: "pending undo" })
-      return movedOn(session) && (now.version || session.messages.length) ? session : undefined
+      const session = await leaving(id)
+      return session && (late || movedOn(session)) && (markOf(session.info).version || session.messages.length) ? session : undefined
     }
     if (!mark.pending && !(await news())) return
+    let { version } = mark
+    let there
+    let to
+    let target
     try {
       // Another OpenCode of this computer, or another computer, may have left something since it was last looked at.
-      await place.destination.refresh()
+      there = await lookAt(place, conversation)
+      if (mark.pending) {
+        // A cut left it without knowing whether it arrived.
+        const { pending } = mark
+        const sentTo = pending.space ? places.get(pending.space) : place
+        if (!sentTo) return waiting("the space it goes to cannot be reached")
+        const sent = sentTo === place ? there : await lookAt(sentTo, conversation)
+        const arrived = sent.versions.get(pending.version)
+        await remark(id, ({ pending: _, ...rest }) => (arrived ? { ...rest, ...pending } : rest))
+        if (arrived) {
+          ;[place, there, version, late] = [sentTo, sent, pending.version, false]
+          note("delivered", { session: id, conversation, version, messages: sizeOf(arrived) })
+        }
+      }
+      // If it is in two, it is not for Teams to choose who sees what is new: it stays where it is.
+      const moves = movesFrom(version, there.versions)
+      to = moves.length === 1 ? moves[0] : undefined
+      target = to ? await placeOf(to, again) : place
+      if (!target) return waiting("the space it moved to cannot be reached")
+      if (to) await target.destination.refresh()
     } catch (error) {
-      return waiting(String(error?.message ?? error))
-    }
-    const { names, conversations } = await look(place, `conversations/${conversation}/`)
-    const versions = conversations.get(conversation) ?? new Map()
-    let { version } = mark
-    if (mark.pending) {
-      // A cut left it without knowing whether it arrived.
-      const arrived = versions.has(mark.pending.version)
-      if (arrived) version = mark.pending.version
-      await remark(id, ({ pending, ...rest }) => (arrived ? { ...rest, ...pending } : rest))
-      if (arrived) note("delivered", { session: id, conversation, version, messages: sizeOf(versions.get(version)) })
+      if (error?.code !== "offline" && error?.code !== "denied") throw error
+      return waiting(error.message)
     }
     const session = await news()
     if (!session) return
-    const { title } = markOf(session.info)
     let known = []
     try {
-      if (version) known = whole(versions.get(version), { names, versions })
+      if (version) known = whole(there.versions.get(version), there)
     } catch (error) {
       return stopAt(conversation, error)
     }
-    // The name after a title is only for this computer, unless the person wrote another title.
-    if (title && session.info.title === title.shown) session.info.title = title.own
-    const packed = pack(session, { kind: place.kind, known, author: { person, device }, opencode })
-    const sent = { version: packed.version.version, fingerprint: packed.version.fingerprint, local: fingerprint(session) }
+    const next = packed(session, { kind: target.kind, known: to ? [] : known })
+    const sent = { version: next.version.version, fingerprint: next.version.fingerprint, local: fingerprint(session), ...(to ? { space: to.space } : {}) }
     // The last moment to say that it does not leave.
     if (!(await remark(id, (each) => (each.stopped ? undefined : { ...each, pending: sent })))) return
     await cut("before publishing")
-    await place.destination.publish(packed.files)
+    await target.destination.publish(next.files)
     await cut("before marking")
     await remark(id, ({ pending, ...rest }) => ({ ...rest, ...sent }))
     note("delivered", { session: id, conversation, version: sent.version, messages: session.messages.length })
+  }
+
+  // To share
+
+  /**
+   * Takes a conversation to the space its mark says, with no more than what it is now, and leaves word in
+   * the personal one. The ids of both versions were chosen before, so after a cut it is known which one
+   * is missing. Whether it is finished.
+   */
+  async function move(id, again) {
+    const { conversation, space, version, moving } = markOf(await infoOf(id))
+    const waiting = (why) => void note("waiting", { session: id, conversation, why })
+    const from = places.get(space)
+    const to = await placeOf(moving, again)
+    if (!from || !to) return waiting("the spaces it moves between cannot be reached")
+    const before = await lookAt(from, conversation)
+    whole(before.versions.get(version), before)
+    if (!(await lookAt(to, conversation)).versions.has(moving.version)) {
+      const session = await leaving(id)
+      if (!session) return
+      const first = packed(session, { kind: to.kind, version: moving.version })
+      const sent = { fingerprint: first.version.fingerprint, local: fingerprint(session) }
+      if (!(await remark(id, (each) => (each.stopped ? undefined : { ...each, moving: { ...moving, ...sent } })))) return
+      await cut("before sharing")
+      await to.destination.publish(first.files)
+    }
+    await cut("before telling")
+    // If it is there already, it is left as it is.
+    await from.destination.publish(announce(before.versions.get(version), { version: moving.notice, author: { person, device }, opencode, movedTo: moving }).files)
+    await cut("before moving")
+    await remark(id, ({ moving: { fingerprint, local }, ...rest }) => ({ ...rest, space: moving.space, version: moving.version, fingerprint, local }))
+    note("shared", { session: id, conversation, version: moving.version })
+    return true
+  }
+
+  async function share(id, address) {
+    const refused = (why) => problem("refused", why)
+    const info = await infoOf(id)
+    const mark = markOf(info)
+    if (!mark) throw refused("It is not marked")
+    if (mark.stopped) throw refused("It is stopped")
+    if (mark.arriving || mark.moving) throw refused("It is still arriving, or already being shared")
+    if (info.revert) throw refused("It has a pending undo")
+    const from = places.get(mark.space)
+    if (!from) throw problem("offline", "Its space cannot be reached")
+    if (from.kind !== "personal") throw refused("Only what is in the personal space can be shared. To take it to others, fork it")
+    await deliver(id)
+    const session = await exported(id)
+    const now = markOf(session.info)
+    if (now && !now.version && !session.messages.length) throw refused("There is nothing in it yet")
+    if (!now?.version || movedOn(session)) throw refused("What is new in it could not be delivered first")
+    const { versions } = await lookAt(from, now.conversation)
+    if (now.space !== mark.space || movesFrom(now.version, versions).length) throw refused("It was already shared from another computer")
+    if ([...versions.values()].some(({ parents }) => parents.includes(now.version))) throw refused("There is something newer of it, that has to arrive first")
+
+    const destination = open(address)
+    const space = await destination.refresh()
+    if (space?.kind !== "shared") throw refused("There is no space with others there")
+    // Who gets into a space sees all there is in it.
+    if ((await destination.list("conversations/")).length) throw refused("That space is not empty: each conversation has its own")
+    if (!spots.some((each) => each.space === space.space)) spots.push({ destination, space: space.space, kind: space.kind })
+    if (!places.has(space.space)) places.set(space.space, { destination, kind: space.kind })
+    const moving = { space: space.space, address, version: randomUUID(), notice: randomUUID() }
+    if (!(await remark(id, (each) => (each.stopped ? undefined : { ...each, moving })))) throw refused("It is not marked any more")
+    if (!(await move(id, true))) throw problem("offline", "It is not shared yet: it will be when it can")
   }
 
   // To receive
@@ -181,22 +340,16 @@ export function createRelay({ api, destinations, person, device, opencode, direc
   }
 
   /** The session of this computer that a version continues: the nearest one. */
-  function continuedBy(version, versions, sessions) {
-    const seen = new Set()
-    const next = [...version.parents]
-    while (next.length) {
-      const at = next.shift()
-      if (seen.has(at)) continue
-      seen.add(at)
+  function continuedBy({ parents }, versions, sessions) {
+    for (const at of line(parents, versions)) {
       const session = sessions.find((each) => markOf(each).version === at)
       if (session) return session
-      next.push(...(versions.get(at)?.parents ?? []))
     }
   }
 
   /** Whether a version has to be brought: it is not here, and the person has not stopped what it continues. */
   function isWanted(version, versions, sessions) {
-    if (sessions.some((each) => [markOf(each).version, markOf(each).pending?.version].includes(version.version))) return false
+    if (sessions.map(markOf).some((mark) => [mark.version, mark.pending?.version, mark.moving?.version].includes(version.version))) return false
     if (sessions.length && sessions.every((each) => markOf(each).stopped)) return false
     return !continuedBy(version, versions, sessions)?.metadata[MARK].stopped
   }
@@ -257,6 +410,7 @@ export function createRelay({ api, destinations, person, device, opencode, direc
     const mine = async () => (await markedSessions()).filter((each) => markOf(each).conversation === conversation)
     const sessions = await mine()
     const versions = new Map(found.flatMap((each) => [...each.versions]))
+    const continued = new Set([...versions.values()].flatMap((each) => each.parents))
     const arrived = []
     damaged.delete(conversation)
     try {
@@ -264,7 +418,6 @@ export function createRelay({ api, destinations, person, device, opencode, direc
         // If the version a computer has is gone, the last one there is an earlier one: it is not news.
         for (const mark of sessions.map(markOf)) if (mark.space === space && mark.version && !there.has(mark.version)) throw problem("altered", "The version this computer has is missing")
       }
-      const continued = new Set([...versions.values()].flatMap((each) => each.parents))
       for (const { space, place, names, versions: there } of found) {
         for (const version of there.values()) {
           if (continued.has(version.version) || version.project !== project) continue
@@ -276,7 +429,12 @@ export function createRelay({ api, destinations, person, device, opencode, direc
     } catch (error) {
       stopAt(conversation, error)
     }
-    for (const { id } of sessions) await attempt(`deliver ${id}`, () => deliver(id))
+    /** Whether this computer left its version where the conversation no longer is. Only who wrote it takes it, so that it is not there twice. */
+    const isLate = ({ space, version }) => {
+      const at = found.find((each) => each.space === space)?.versions
+      return Boolean(at?.get(version)?.author.device === device && !continued.has(version) && movesFrom(version, at).length)
+    }
+    for (const info of sessions) await attempt(`deliver ${info.id}`, () => deliver(info.id, { late: isLate(markOf(info)) }))
     if (damaged.has(conversation)) return
     // The one of this person takes the place of the session there was. If not, the same one in every computer.
     const isOther = ({ version }) => Number(version.author.person !== person)
@@ -288,24 +446,50 @@ export function createRelay({ api, destinations, person, device, opencode, direc
     for (const each of await markedSessions()) if (markOf(each).arriving) await count(`finish ${each.id}`, () => settle(each.id))
     await reach()
     const found = new Map((await markedSessions()).map((each) => [markOf(each).conversation, []]))
-    for (const [space, place] of [...places]) {
+    // The spaces that are found on the way are looked at too: they are added to the end of this same list.
+    for (const [space, place] of places) {
       try {
         const { names, conversations } = await look(place)
+        for (const { movedTo, project: of } of [...conversations.values()].flatMap((versions) => [...versions.values()])) if (movedTo && of === project) await placeOf(movedTo)
         for (const [conversation, versions] of conversations) found.set(conversation, [...(found.get(conversation) ?? []), { space, place, names, versions }])
       } catch (error) {
-        note("unreachable", { space: destinations.indexOf(place.destination), code: error?.code, error: String(error?.message ?? error) })
+        note("unreachable", { space: spots.findIndex((each) => each.destination === place.destination), code: error?.code, error: String(error?.message ?? error) })
       }
     }
     for (const [conversation, each] of found) await attempt(`exchange ${conversation}`, () => exchange(conversation, each, count))
   }
 
+  /** Tries again to reach the space of this session, if it could not be. */
+  async function reachFor(id) {
+    const mark = markOf(await infoOf(id))
+    const missing = () => mark && [mark.space, mark.pending?.space ?? mark.space].some((space) => !places.has(space))
+    if (missing()) await reach(unreached())
+    // One that was never reached may be the one it needs.
+    if (!missing() || unreached().some((each) => !each.space)) return
+    // Another OpenCode of this computer may have followed it there: the personal space says where it is.
+    for (const place of [...places.values()].filter(({ kind }) => kind === "personal")) {
+      for (const { movedTo } of (await lookAt(place, mark.conversation)).versions.values()) if (movedTo) await placeOf(movedTo)
+    }
+  }
+
   return {
     /** Leaves a new version of a session in its space, if it is marked and has something new. */
     deliver: (id) => inTurn(() => attempt(`deliver ${id}`, async () => {
-      const mark = markOf(await infoOf(id))
-      if (mark && !places.has(mark.space)) await reach(unreached())
-      await deliver(id)
+      await reachFor(id)
+      await deliver(id, { again: true })
     })),
+    /**
+     * Takes a marked session from the personal space to the one at `address`, that must be new and for
+     * sharing. There goes what it says now, and nothing it said before or of any other. If it cannot be,
+     * it throws and says why. If it is cut once it has started, it is finished the next time it opens.
+     */
+    share: (id, address) => inTurn(async () => {
+      await reachFor(id)
+      await share(id, address)
+    }).catch((error) => {
+      note("not shared", { session: id, code: error?.code, error: String(error?.message ?? error) })
+      throw error
+    }),
     /**
      * Finishes what a cut left halfway, delivers what could not leave and brings in what others left.
      * `why` says what asked for it. Returns how many conversations were brought up to date.

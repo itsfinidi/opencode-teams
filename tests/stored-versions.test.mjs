@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { posix } from "node:path"
 import { test } from "node:test"
-import { fingerprint, hashesOf, isName, marked, markOf, movedOn, newSpace, pack, readSpace, readVersion, unpack } from "../src/versions.mjs"
+import { announce, fingerprint, hashesOf, isName, marked, markOf, movedOn, newSpace, pack, readSpace, readVersion, unpack } from "../src/versions.mjs"
 
 const CONVERSATION = "11111111-1111-4111-8111-111111111111"
 const SPACE = "22222222-2222-4222-8222-222222222222"
@@ -220,12 +220,13 @@ test("what is only of this computer does not travel, nor what other plugins note
     const space = memory(kind)
     const talk = session(linked(), own)
     talk.info.metadata.other = "secret-note"
-    talk.info.fork = { sessionID: "ses_other", boundary: { type: "through", messageID: "msg_other" } }
+    talk.info.fork = { sessionID: "ses_forked", boundary: { type: "through", messageID: "msg_other" } }
     const { version, added } = space.publish(talk)
-    assert.deepEqual(version.info, { cost: 0, tokens: talk.info.tokens, outcome: "succeeded", time: { created: 1, updated: 2 }, title: "Returns", fork: talk.info.fork, ...(metadata ? { metadata } : {}) })
+    assert.deepEqual(version.info, { cost: 0, tokens: talk.info.tokens, outcome: "succeeded", time: { created: 1, updated: 2 }, title: "Returns", ...(metadata ? { metadata, fork: talk.info.fork } : {}) })
     const all = added.map(([, content]) => content.toString()).join()
     for (const secret of ["secret-permission", "secret-folder", "secret-subpath", SPACE]) assert.equal(all.includes(secret), false, secret)
-    assert.equal(all.includes("secret-note"), kind === "personal")
+    // Two people with a part of the same conversation each one must not find out.
+    for (const only of ["secret-note", "ses_forked", "msg_other"]) assert.equal(all.includes(only), kind === "personal", only)
   }
 })
 
@@ -352,11 +353,23 @@ test("a file that is not a version is told apart from one of a newer Teams", () 
 
 test("a version can say that the conversation moved, without adding anything", () => {
   const space = memory()
-  const talk = session(linked())
-  space.publish(talk)
+  const { version: before } = space.publish(session(linked()))
   const movedTo = { space: OTHER, address: "https://example.com/ada/returns.git" }
-  const { version, names } = space.publish(talk, { movedTo })
-  assert.deepEqual([version.keeps, version.adds, version.movedTo, names.length], [3, [], movedTo, 1])
+  const notice = { version: OTHER, author: { person: "Ada", device: "desk" }, opencode: "2.8.0", movedTo }
+  const { version, files } = announce(before, notice)
+  const { created, ...rest } = version
+  const { created: _, ...same } = before
+  assert.deepEqual(rest, { ...same, ...notice, parents: [before.version], keeps: 3, adds: [] })
+  assert.ok(Number.isFinite(created))
+  assert.equal(files.length, 1)
+  assert.deepEqual(readVersion(...files[0]), version)
+  assert.deepEqual(hashesOf(version, new Map([[before.version, before]])), before.adds)
+})
+
+test("a version can have an id chosen before", () => {
+  const { version, files } = pack(session(linked()), { kind: "shared", author, opencode: "2.7.0", version: OTHER })
+  assert.equal(version.version, OTHER)
+  assert.ok(files.at(-1)[0].endsWith(`/${OTHER}.json`))
 })
 
 test("a space says what it is, and one of a newer Teams or with encryption is left alone", () => {
