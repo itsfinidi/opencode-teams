@@ -23,6 +23,8 @@ uses it but its tests:
 - `src/destinations/` has the places where it can be stored: a folder and a Git
   repository. What any of them must do is in `tests/destinations.mjs`. The tests use
   a repository on the same disk, never one on a server.
+- `src/relay.mjs` decides what to deliver and what to receive, over any of those
+  places. It has only been tried with a made-up OpenCode, in `tests/handover.test.mjs`.
 
 Rules the idea, and later the code, must keep:
 

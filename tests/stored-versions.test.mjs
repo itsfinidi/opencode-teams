@@ -229,6 +229,14 @@ test("what is only of this computer does not travel, nor what other plugins note
   }
 })
 
+test("that it is archived is of each computer, and does not travel", async () => {
+  const space = memory()
+  const { version } = space.publish(session(linked(), { time: { created: 1, updated: 2, archived: 3 } }))
+  assert.deepEqual(version.info.time, { created: 1, updated: 2 })
+  version.info = { ...version.info, time: { created: 1, updated: 2, archived: 3 } }
+  assert.deepEqual((await space.open(version)).info.time, { created: 1, updated: 2 })
+})
+
 test("what somebody else put where permissions or marks go is not received", async () => {
   for (const kind of ["personal", "shared"]) {
     const space = memory(kind)
