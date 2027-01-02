@@ -4,11 +4,11 @@
 // the name they gave it. Each version is a commit in `main`, on top of the last one. If somebody else
 // got there first, theirs is brought and the commit is made again on top: no name is ever in both with
 // something different. It uses the Git of this computer and the access it already has, and asks for nothing.
-import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { isAbsolute } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
+import { runProgram, startProgram, withoutKeys } from "../programs.mjs"
 import { isName, newSpace, readSpace, SPACE_FILE } from "../versions.mjs"
 import { isProblem, needName, needVersion, problem } from "./common.mjs"
 
@@ -17,54 +17,31 @@ const BRANCH = "refs/heads/main"
 const SEEN = "refs/teams/seen"
 const BROUGHT = "refs/teams/brought"
 const AGAIN = 5
-/** How long Git can take, and how long the process that reads stays waiting for more. */
-const TIMEOUT = 5 * 60_000
+/** How long the process that reads stays waiting for more. */
 const IDLE = 200
 
 /** The variables that would take Git to another repository, as when this runs inside a hook: `git rev-parse --local-env-vars`. */
 const LOCAL = ["ALTERNATE_OBJECT_DIRECTORIES", "COMMON_DIR", "CONFIG", "CONFIG_COUNT", "CONFIG_PARAMETERS", "DIR", "GRAFT_FILE", "IMPLICIT_WORK_TREE", "INDEX_FILE", "INTERNAL_SUPER_PREFIX", "NAMESPACE", "NO_REPLACE_OBJECTS", "OBJECT_DIRECTORY", "PREFIX", "REPLACE_REF_BASE", "SHALLOW_FILE", "WORK_TREE"]
 /** It never asks, on the screen or in a window; it speaks English, to be understood; and it uses no transport that runs a command. */
-const ENV = { LC_ALL: "C", LANGUAGE: "", GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", SSH_ASKPASS_REQUIRE: "never", GCM_INTERACTIVE: "never", GIT_ALLOW_PROTOCOL: "https:ssh:file" }
+const ENV = { ...Object.fromEntries(LOCAL.map((name) => [`GIT_${name}`, undefined])), LC_ALL: "C", LANGUAGE: "", GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", SSH_ASKPASS_REQUIRE: "never", GCM_INTERACTIVE: "never", GIT_ALLOW_PROTOCOL: "https:ssh:file" }
 const NO_HOOKS = "core.hooksPath=/dev/null"
 const SETTINGS = [NO_HOOKS, "gc.autoDetach=false", "maintenance.autoDetach=false", "transfer.fsckObjects=true", "push.gpgSign=false", "push.followTags=false", "http.lowSpeedLimit=1000", "http.lowSpeedTime=30"]
 
-function start(args, dir) {
-  const env = { ...process.env, ...ENV }
-  for (const name of LOCAL) delete env[`GIT_${name}`]
-  const settings = SETTINGS.flatMap((each) => ["-c", each])
-  // Apart from the terminal, where ssh would ask for a password.
-  return spawn("git", [...settings, ...(dir ? [`--git-dir=${dir}`] : []), ...args], { env, detached: process.platform !== "win32", windowsHide: true })
-}
+const settled = (args, dir, settings = []) => [...[...SETTINGS, ...settings].flatMap((each) => ["-c", each]), ...(dir ? [`--git-dir=${dir}`] : []), ...args]
 
-/** Stops Git and what it started. */
-function stop(child) {
-  try {
-    if (process.platform === "win32") child.kill()
-    else process.kill(-child.pid, "SIGKILL")
-  } catch {} // It had ended.
-  for (const stream of child.stdio) stream.destroy()
-}
+/** Runs Git in the repository `dir`, with these `settings` besides the ones it always has. What it returns is in `runProgram`. */
+export const run = (args, { dir, settings, ...options } = {}) => runProgram("git", settled(args, dir, settings), { env: ENV, name: "Git", ...options })
 
-/** Runs Git in the repository `dir`. Returns its exit `code`, what it gives (`out`) and what it says (`err`). */
-export function run(args, { dir, input, timeout = TIMEOUT } = {}) {
-  return new Promise((resolve) => {
-    const child = start(args, dir)
-    const [out, err] = [[], []]
-    const end = (code, more = "") => {
-      clearTimeout(timer)
-      resolve({ code, out: Buffer.concat(out), err: `${Buffer.concat(err)}${more}` })
-    }
-    const timer = setTimeout(() => {
-      stop(child)
-      end(-1, "Git did not answer in time")
-    }, timeout)
-    child.stdout.on("data", (each) => out.push(each))
-    child.stderr.on("data", (each) => err.push(each))
-    child.stdin.on("error", () => {}) // It ended before reading it all: its exit code says so.
-    child.on("error", (error) => end(-1, error.code === "ENOENT" ? "Git is not installed" : error.message))
-    child.on("close", (code) => end(code ?? -1))
-    child.stdin.end(input)
-  })
+/**
+ * The settings for Git to get its access to GitHub only from the program `gh`, which gives it the key
+ * of its account. What this computer has set for that does not count, nor a rule that takes this address to another.
+ */
+export function accessWith(gh, address) {
+  const own = "credential.https://github.com"
+  // Git runs that line in a shell, its own one on Windows.
+  const program = `'${gh.replaceAll("\\", "/").replaceAll("'", "'\\''")}'`
+  // An empty one takes away all the ones before, also those for any address.
+  return [`${own}.helper=`, `${own}.username=`, `${own}.helper=!${program} auth git-credential`, `url.${address}.insteadOf=${address}`]
 }
 
 const DENIED = /repository not found|repository '.*' not found|permission denied|permission to .* denied|authentication failed|could not read (username|password)|write access to repository not granted|returned error: 40[134]\b|host key verification failed|insufficient permission|unable to create temporary object directory|protected branch/i
@@ -118,7 +95,7 @@ function reader(dir) {
     idle = setTimeout(() => child?.stdin.end(), IDLE)
   }
   function open() {
-    const mine = start(["cat-file", "--batch"], dir)
+    const mine = startProgram("git", settled(["cat-file", "--batch"], dir), ENV)
     child = mine
     rest = Buffer.alloc(0)
     const ended = (why) => child === mine && finish(problem("failed", `What is stored could not be read: ${why}`))
@@ -152,18 +129,20 @@ function commit(ref, head, message, files) {
 
 /**
  * `address` is the repository, and `local` the folder for the copy of this computer, only for this
- * space. `options.run` is for the tests.
+ * space. `options.gh` is where the program `gh` is, to use its access and not the one of Git;
+ * `options.run` is for the tests.
  */
-export function git(address, local, { run: ask = run } = {}) {
+export function git(address, local, { run: ask = run, gh } = {}) {
   needAddress(address)
   const contentOf = reader(local)
   // A repository in a folder would run its hooks here, and others may have written them. On a server they run there.
   const receiver = isAbsolute(address) || address.startsWith("file:") ? [`--receive-pack=git -c ${NO_HOOKS} receive-pack`] : []
+  const access = gh ? { settings: accessWith(gh, address) } : {}
   let ready
   let head
   let names
 
-  const failure = ({ err }) => problem(codeOf(err), `Git could not do it: ${err.trim().replace(/\/\/[^/@\s]+@/g, "//")}`)
+  const failure = ({ err }) => problem(codeOf(err), `Git could not do it: ${withoutKeys(err.trim())}`)
   async function call(args, options) {
     const result = await ask(args, { dir: local, ...options })
     if (result.code !== 0) throw failure(result)
@@ -206,7 +185,7 @@ export function git(address, local, { run: ask = run } = {}) {
   /** Brings what is new. What was there must still be there. */
   async function bring() {
     const altered = () => problem("altered", "The history of that repository is not the one it had. Nothing was brought or published")
-    const result = await ask(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--", address, `+${BRANCH}:${BROUGHT}`], { dir: local })
+    const result = await ask(["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--", address, `+${BRANCH}:${BROUGHT}`], { dir: local, ...access })
     if (/couldn't find remote ref/i.test(result.err)) {
       if (head) throw altered()
       return
@@ -237,7 +216,7 @@ export function git(address, local, { run: ask = run } = {}) {
       if (!missing.length) return
       const ref = `refs/teams/new/${randomUUID()}`
       const made = (await call(["fast-import", "--quiet", "--done"], { input: commit(ref, head, message, missing) })).toString().trim()
-      const result = await ask(["push", "--quiet", "--no-verify", "--no-recurse-submodules", ...receiver, "--", address, `${made}:${BRANCH}`], { dir: local })
+      const result = await ask(["push", "--quiet", "--no-verify", "--no-recurse-submodules", ...receiver, "--", address, `${made}:${BRANCH}`], { dir: local, ...access })
       await call(["update-ref", "-d", ref])
       if (result.code === 0) {
         await call(["update-ref", SEEN, made])
@@ -257,6 +236,15 @@ export function git(address, local, { run: ask = run } = {}) {
     refresh: () => inTurn(async () => {
       await bring()
       return space()
+    }),
+
+    /** Whether the repository has nothing at all: neither files nor anything in another branch. */
+    isEmpty: () => inTurn(async () => {
+      const refs = (await call(["ls-remote", "--quiet", "--refs", "--", address], access)).toString().trim()
+      if (!refs) return true
+      if (refs.split("\n").some((line) => !line.endsWith(`\t${BRANCH}`))) return false
+      await bring()
+      return !(await call(["ls-tree", "--full-tree", head])).length
     }),
 
     create: (kind) => inTurn(async () => {
