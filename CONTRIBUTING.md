@@ -23,6 +23,11 @@ uses it but its tests:
 - `src/destinations/` has the places where it can be stored: a folder and a Git
   repository. What any of them must do is in `tests/destinations.mjs`. The tests use
   a repository on the same disk, never one on a server.
+- `src/github.mjs` finds or makes the private repository for those conversations, with
+  the account `gh` is signed in with. `tests/github.test.mjs` uses a made-up GitHub.
+  No test may reach a real account: the programs to ask are always given to it, and
+  the tests run with a key that is good for nothing and no way out to the network.
+  It has not been tried with GitHub yet.
 - `src/relay.mjs` decides what to deliver and what to receive, over any of those
   places, and takes a conversation to a space with other people.
   `tests/handover.test.mjs` and `tests/share.test.mjs` try it with a made-up

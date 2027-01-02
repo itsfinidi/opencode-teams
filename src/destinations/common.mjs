@@ -9,10 +9,11 @@
 //
 // Their errors have a `code`: "offline" if the space cannot be reached, "denied" if there is no
 // permission, "altered" if it is not the space it was, "unsupported" if it is of a newer Teams and
-// "failed" for the rest. None of them means that something was stored.
+// "failed" for the rest. None of them means that something was stored. The other codes are of connecting
+// with GitHub, in `../github.mjs`.
 import { isName, SPACE_FILE } from "../versions.mjs"
 
-const CODES = new Set(["offline", "denied", "altered", "unsupported", "failed"])
+const CODES = new Set(["offline", "denied", "altered", "unsupported", "failed", "busy", "public", "taken", "signed-out", "no-gh", "no-git"])
 export const problem = (code, message, cause) => Object.assign(new Error(message, { cause }), { code })
 /** Whether an error says already what went wrong with one of these codes. */
 export const isProblem = (error) => CODES.has(error?.code)
