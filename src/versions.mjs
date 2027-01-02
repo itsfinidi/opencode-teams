@@ -147,19 +147,23 @@ export const movedOn = (session) => fingerprint(session) !== markOf(session.info
 
 // Versions
 
-/** What is said of a session, without what is only of one computer. In a shared space, also without what other plugins noted. */
-function travelling({ id: _, projectID, location, subpath, permissions, metadata, time, ...info }, kind) {
+/**
+ * What is said of a session, without what is only of one computer. In a shared space, also without what
+ * other plugins noted and without the conversation it was forked from: others may have another part of it.
+ */
+function travelling({ id: _, projectID, location, subpath, permissions, metadata, time, fork, ...info }, kind) {
   const rest = isObject(metadata) ? marked(metadata) : {}
   const { archived, ...dates } = isObject(time) ? time : {}
-  return { ...info, time: dates, ...(kind === "personal" && Object.keys(rest).length ? { metadata: rest } : {}) }
+  if (kind !== "personal") return { ...info, time: dates }
+  return { ...info, time: dates, ...(fork ? { fork } : {}), ...(Object.keys(rest).length ? { metadata: rest } : {}) }
 }
 
 /**
  * The next version of a marked session, and the files to publish: the version is the last one.
  * `known` are the hashes of the version it continues, or none if that one is not in this space of this
- * `kind`. `movedTo` says in which space and address the conversation goes on, if it moves.
+ * `kind`. `version` is its id, if it was chosen before.
  */
-export function pack(session, { kind, known = [], author: { person, device }, opencode, movedTo }) {
+export function pack(session, { kind, known = [], author: { person, device }, opencode, version: id = randomUUID() }) {
   const { info } = session
   const mark = markOf(info)
   if (!mark) throw new Error(`${info.id} is not marked: it does not leave the computer`)
@@ -173,12 +177,19 @@ export function pack(session, { kind, known = [], author: { person, device }, op
   const keeps = changed === -1 ? messages.length : changed
   const added = messages.slice(keeps)
   const version = {
-    format: FORMAT, conversation, version: randomUUID(), parents: mark.version ? [mark.version] : [],
+    format: FORMAT, conversation, version: id, parents: mark.version ? [mark.version] : [],
     keeps, adds: added.map((each) => each.hash), fingerprint: fingerprintOf(messages.map((each) => each.hash)),
-    author: { person, device }, project: info.projectID, opencode, created: Date.now(), info: travelling(info, kind), ...(movedTo ? { movedTo } : {}),
+    author: { person, device }, project: info.projectID, opencode, created: Date.now(), info: travelling(info, kind),
   }
   const files = new Map(added.flatMap(({ hash, content, files }) => [...files, [nameOf(conversation, "messages", hash), json(content)]]))
   return { version, files: [...files, [nameOf(conversation, "versions", version.version), json(version)]] }
+}
+
+/** The version that says, after `previous`, in which space and address the conversation goes on. It adds no message. */
+export function announce(previous, { version: id, author: { person, device }, opencode, movedTo: { space, address } }) {
+  const { conversation, version: parent, keeps, adds } = previous
+  const version = { ...previous, version: id, parents: [parent], keeps: keeps + adds.length, adds: [], author: { person, device }, opencode, created: Date.now(), movedTo: { space, address } }
+  return { version, files: [[nameOf(conversation, "versions", id), json(version)]] }
 }
 
 /** Whether a name is one of the format. Any other must not be used as a path. */
