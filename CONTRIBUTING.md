@@ -24,7 +24,8 @@ uses it but its tests:
   repository. What any of them must do is in `tests/destinations.mjs`. The tests use
   a repository on the same disk, never one on a server.
 - `src/relay.mjs` decides what to deliver and what to receive, over any of those
-  places. It has only been tried with a made-up OpenCode, in `tests/handover.test.mjs`.
+  places. `tests/handover.test.mjs` tries it with a made-up OpenCode, and
+  `dev/lab/repository.mjs` with the real one.
 
 Rules the idea, and later the code, must keep:
 
@@ -73,6 +74,9 @@ They need Linux, Git and OpenCode Desktop, whose command line program they run;
   and archives, opens it again and looks for one active version. If both computers
   wrote, it looks for the two versions, whole, and for one notice. It opens the real
   terminal too.
+- `node dev/lab/repository.mjs` does the same as `automatic.mjs` with what is in
+  `src/`, through a Git repository on your disk, and looks at all that is stored in
+  it. Its plugin is `dev/lab/repository-plugin/`, and it only opens the terminal.
 
 A check ends with 0 when it could see what happens, even if it is not what was
 expected: read its verdict.
