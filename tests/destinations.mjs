@@ -146,7 +146,8 @@ export function battery(what, setup) {
   })
 
   check("publishes nothing where there is no space", async ({ open }) => {
-    await assert.rejects(open().publish(files(["17 days"])), code("offline"))
+    const sent = files(["17 days"])
+    for (const work of [(each) => each.publish(sent), (each) => each.list(""), (each) => each.read(sent[0][0])]) await assert.rejects(work(open()), code("offline"))
     assert.equal(await open().refresh(), undefined)
   })
 
@@ -159,6 +160,8 @@ export function battery(what, setup) {
       await assert.rejects(A.publish([[name, Buffer.from("x")], sent.at(-1)]), code("failed"), name)
     }
     for (const wrong of [[], sent.slice(0, -1), sent.toReversed(), [["teams.json", Buffer.from("x")], sent.at(-1)]]) await assert.rejects(A.publish(wrong), code("failed"))
-    assert.deepEqual(await open().list(""), ["teams.json"])
+    const B = open()
+    await B.refresh()
+    assert.deepEqual(await B.list(""), ["teams.json"])
   })
 }
