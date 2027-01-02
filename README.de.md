@@ -93,15 +93,16 @@ Ein Gespräch zu empfangen würde nichts ausführen: keine Befehle, keine Werkze
 
 ## Wo die Gespräche liegen würden
 
-Zuerst in einem GitHub-Repository von dir: Du musst keinen Server einrichten, und es ist erreichbar, wenn dein anderer Computer aus ist. Später dort, wo du willst, etwa auf einem NAS, in einem Netzwerkordner oder auf einem VPS.
+Zuerst in privaten GitHub-Repositorys von dir: Du musst keinen Server einrichten, und sie sind erreichbar, wenn dein anderer Computer aus ist. Später dort, wo du willst, etwa auf einem NAS, in einem Netzwerkordner oder auf einem VPS.
 
 <details>
-<summary><strong>Was die Ablage in einem Repository bedeutet</strong></summary>
+<summary><strong>Was die Ablage in Repositorys bedeutet</strong></summary>
 
-- Wer das Repository öffnen kann, kann alle Gespräche darin lesen. Um nur einige zu teilen, bräuchte es ein weiteres Repository oder Verschlüsselung.
+- Deine eigenen Gespräche kämen in ein Repository und jedes, das du teilst, in ein eigenes. Wen du einlädst, der könnte dieses Gespräch lesen und sonst nichts von dir.
+- Der Text wäre nicht verschlüsselt, zumindest anfangs: Wer ein Repository öffnen kann, kann alles darin lesen.
 - Git behält, was du löschst: Ein Schlüssel, der in ein Gespräch geraten ist, stünde weiterhin im Verlauf.
 
-Wie mit beidem umzugehen ist, muss noch entschieden werden, und zwar bevor Teams mit echten Gesprächen verwendet wird.
+Keine der bisher ausprobierten Arten, etwas wegzulassen, hält einen Schlüssel zurück, der in einer Nachricht steht, und lässt dich zugleich weitermachen. Du müsstest nachsehen, was in einem Gespräch steht, bevor du es markierst.
 
 </details>
 
@@ -109,17 +110,32 @@ Wie mit beidem umzugehen ist, muss noch entschieden werden, und zwar bevor Teams
 
 ## Wie weit es ist
 
-Die Idee wird geprüft. Was bekannt ist, stammt aus der öffentlichen Dokumentation und dem Code von OpenCode 2.7.0: Ausprobiert wurde noch nichts.
+Die Idee wird geprüft, und ihre ersten Teile entstehen gerade. Was folgt, wurde [in einem Labor](dev/lab/) beobachtet, mit einem nur dafür gemachten Plugin, erfundenen Gesprächen und einem nachgebildeten Modell, unter OpenCode 2.7.0 und Linux. Zwei getrennte Profile auf demselben Rechner standen für die beiden Computer.
 
-Als Erstes ist mit erfundenen Gesprächen zu prüfen, ob eines auf dem Hin- und Rückweg seinen ganzen Kontext behält und ob ein Plugin es beim Öffnen von OpenCode von selbst aktualisieren kann. Wenn nicht, ändert sich die Idee, und diese Seite wird es sagen.
+- **Hin und zurück.** Nur durch Öffnen von OpenCode, Schreiben und Schließen kam ein Gespräch zum anderen Profil und auf dem neuesten Stand zurück. Das Modell erhielt alles Beschlossene, genau einmal und in der richtigen Reihenfolge. Auch die ersten Teile von Teams haben das geschafft, über ein Git-Repository auf derselben Festplatte.
+- **Nicht Markiertes blieb, wo es war.** Am gemeinsamen Ablageort fand sich nichts aus diesen Gesprächen.
+- **Beim Empfangen wurde nichts ausgeführt.** Keine Werkzeuge, keine Anfragen an das Modell, und es kamen keine Berechtigungen mit.
+- **Nichts ging verloren.** Wurde OpenCode mittendrin abgeschossen, machte es beim nächsten Öffnen fertig. Wurde auf beiden Seiten geschrieben, blieben beide Fassungen vollständig erhalten.
+
+<details>
+<summary><strong>Welche Grenzen sich gezeigt haben</strong></summary>
+
+- Empfangen wird nur beim Öffnen von OpenCode. Bleibt es auf beiden Computern offen und du schreibst auf beiden, hast du am Ende zwei Fassungen.
+- Schließt sich OpenCode mitten in einer Antwort, setzt es sie beim nächsten Start von selbst fort, auch wenn das Gespräch anderswo schon weiterging.
+- Untersitzungen reisen nicht mit, nur das, was sie geantwortet haben.
+- Hat der andere Computer nicht dasselbe Modell, musst du ein anderes wählen.
+- Alles beruht auf dem Exportieren und Importieren, einer experimentellen Funktion von OpenCode, die sich ändern könnte.
+
+</details>
 
 <details>
 <summary><strong>Was noch nicht bekannt ist</strong></summary>
 
-- Ob der Agent auf dem anderen Computer dasselbe erhält, wenn OpenCode ein langes Gespräch komprimiert hat, wenn es Anhänge gibt oder ein anderes Modell verwendet wird.
-- Wie ein Plugin exportieren und importieren würde: Die [Dokumentation der Server-Plugins](https://opencode.ai/docs/build/plugins/server/) führt es nicht unter dem auf, was sie mit einer Sitzung tun können.
+- Wie es mit GitHub, über ein Netzwerk und zwischen zwei echten Computern funktioniert.
+- Wie es mit OpenCode unter macOS und Windows funktioniert.
+- Wie in OpenCode die Weitergabe eines Gesprächs an jemand anderen funktioniert: Bisher wurde sie nur mit einem simulierten OpenCode ausprobiert.
 - Was weggelassen wird, solange du nichts anderes sagst, etwa Anhänge und die Ausgabe von Werkzeugen.
-- Wie du ein Gespräch markieren und sehen würdest, dass es aktuell ist, in OpenCode Desktop und im Terminal, unter Linux, macOS und Windows.
+- Wie du ein Gespräch markieren und sehen würdest, dass es aktuell ist, in OpenCode Desktop und im Terminal.
 
 </details>
 

@@ -93,15 +93,16 @@ Recevoir une conversation n’exécuterait rien : ni commande, ni outil, ni requ
 
 ## Où les conversations seraient gardées
 
-D’abord, dans un dépôt GitHub à vous : aucun serveur à installer, et il est disponible quand votre autre ordinateur est éteint. Plus tard, là où vous voudrez : un NAS, un dossier réseau ou un VPS, par exemple.
+D’abord, dans des dépôts GitHub privés à vous : aucun serveur à installer, et ils sont disponibles quand votre autre ordinateur est éteint. Plus tard, là où vous voudrez : un NAS, un dossier réseau ou un VPS, par exemple.
 
 <details>
-<summary><strong>Ce qu’implique un dépôt</strong></summary>
+<summary><strong>Ce qu’impliquent des dépôts</strong></summary>
 
-- Toute personne pouvant ouvrir le dépôt peut lire toutes les conversations qu’il contient. Pour n’en partager que certaines, il faudrait un autre dépôt, ou du chiffrement.
+- Vos conversations iraient dans un dépôt, et chacune de celles que vous partagez dans un autre, rien que pour elle. Les personnes que vous invitez liraient cette conversation, et rien d’autre de ce qui est à vous.
+- Le texte ne serait pas chiffré, du moins au début : toute personne pouvant ouvrir un dépôt peut lire tout ce qu’il contient.
 - Git garde ce que vous supprimez : une clé glissée dans une conversation resterait dans l’historique.
 
-La façon de traiter ces deux points reste à décider, et doit l’être avant d’utiliser Teams avec de vraies conversations.
+Aucune des façons d’exclure du contenu essayées jusqu’ici n’empêche une clé écrite dans un message de partir tout en permettant de continuer. Il vous faudrait regarder ce que dit une conversation avant de la marquer.
 
 </details>
 
@@ -109,17 +110,32 @@ La façon de traiter ces deux points reste à décider, et doit l’être avant 
 
 ## Où en est le projet
 
-L’idée est à l’étude. Ce que l’on sait vient de la lecture de la documentation et du code publics d’OpenCode 2.7.0 : rien n’a encore été essayé.
+L’idée est à l’étude, et ses premières pièces sont en cours d’écriture. Ce qui suit a été observé [en laboratoire](dev/lab/), avec un plugin fait uniquement pour cela, des conversations inventées et un modèle factice, sur OpenCode 2.7.0 et Linux. Deux profils séparés sur la même machine tenaient lieu des deux ordinateurs.
 
-La première chose à vérifier, avec des conversations inventées, est de savoir si une conversation garde tout son contexte à l’aller et au retour, et si un plugin peut la mettre à jour de lui-même à l’ouverture d’OpenCode. Sinon, l’idée changera et cette page le dira.
+- **Aller et retour.** Rien qu’en ouvrant OpenCode, en écrivant et en le fermant, une conversation est passée à l’autre profil et en est revenue à jour. Le modèle a reçu tout ce qui avait été décidé, une seule fois et dans l’ordre. Les premières pièces de Teams l’ont fait aussi, à travers un dépôt Git sur le même disque.
+- **Ce qui n’était pas marqué est resté.** Rien de ces conversations ne se trouvait à l’endroit que les deux partageaient.
+- **Recevoir n’a rien exécuté.** Ni outils ni requêtes au modèle, et aucune autorisation n’a suivi.
+- **Rien n’a été perdu.** Quand OpenCode a été tué en cours de route, il a terminé à l’ouverture suivante. Quand on avait écrit des deux côtés, les deux versions sont restées, entières.
+
+<details>
+<summary><strong>Les limites constatées</strong></summary>
+
+- Il ne reçoit qu’à l’ouverture d’OpenCode. S’il reste ouvert sur les deux ordinateurs et que vous écrivez sur les deux, vous vous retrouvez avec deux versions.
+- Si OpenCode se ferme au milieu d’une réponse, il la poursuit de lui-même au démarrage suivant, même si la conversation a continué ailleurs.
+- Les sessions enfants ne voyagent pas, seulement ce qu’elles ont répondu.
+- Si l’autre ordinateur n’a pas le même modèle, il faut en choisir un autre.
+- Tout repose sur l’exportation et l’importation, une fonction expérimentale d’OpenCode qui pourrait changer.
+
+</details>
 
 <details>
 <summary><strong>Ce que l’on ne sait pas encore</strong></summary>
 
-- Si l’agent reçoit la même chose sur l’autre ordinateur dans les longues conversations qu’OpenCode a compactées, avec des pièces jointes ou avec un autre modèle.
-- Comment un plugin exporterait et importerait : la [documentation des plugins de serveur](https://opencode.ai/docs/build/plugins/server/) ne le mentionne pas parmi ce qu’ils peuvent faire avec une session.
+- Comment cela fonctionne avec GitHub, à travers un réseau et entre deux vrais ordinateurs.
+- Comment cela fonctionne avec OpenCode sous macOS et Windows.
+- Comment se passe, dans OpenCode, la remise d’une conversation à quelqu’un d’autre : elle n’a été essayée qu’avec un OpenCode simulé.
 - Ce qu’il faut exclure sauf avis contraire de votre part, comme les pièces jointes et la sortie des outils.
-- Comment vous marqueriez une conversation et verriez qu’elle est à jour, dans OpenCode Desktop et dans le terminal, sous Linux, macOS et Windows.
+- Comment vous marqueriez une conversation et verriez qu’elle est à jour, dans OpenCode Desktop et dans le terminal.
 
 </details>
 

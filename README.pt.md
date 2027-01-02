@@ -93,15 +93,16 @@ Receber uma conversa não executaria nada: nem comandos, nem ferramentas, nem pe
 
 ## Onde ficariam guardadas as conversas
 
-Primeiro, num repositório seu no GitHub: não há nenhum servidor para montar, e está disponível quando o seu outro computador está desligado. Mais tarde, onde escolher, como um NAS, uma pasta de rede ou um VPS.
+Primeiro, em repositórios privados seus no GitHub: não há nenhum servidor para montar, e estão disponíveis quando o seu outro computador está desligado. Mais tarde, onde escolher, como um NAS, uma pasta de rede ou um VPS.
 
 <details>
-<summary><strong>O que implica guardá-las num repositório</strong></summary>
+<summary><strong>O que implica guardá-las em repositórios</strong></summary>
 
-- Quem puder abrir o repositório pode ler todas as conversas que contém. Para partilhar só algumas seria preciso outro repositório, ou cifrá-las.
+- As suas conversas ficariam num repositório, e cada uma que partilhasse, noutro só para ela. Quem convidasse leria essa conversa e mais nada do que é seu.
+- O texto não seria cifrado, pelo menos no início: quem puder abrir um repositório pode ler tudo o que contém.
 - O Git conserva o que elimina: uma chave que foi parar a uma conversa continuaria no histórico.
 
-Como resolver ambas as coisas está por decidir, e tem de ser decidido antes de usar o Teams com conversas reais.
+Nenhuma das formas de deixar conteúdo de fora experimentadas até agora impede que saia uma chave escrita numa mensagem e, ao mesmo tempo, permite continuar. Teria de ver o que diz uma conversa antes de a marcar.
 
 </details>
 
@@ -109,17 +110,32 @@ Como resolver ambas as coisas está por decidir, e tem de ser decidido antes de 
 
 ## Em que ponto está
 
-A ideia está em estudo. O que se sabe vem da leitura da documentação e do código públicos do OpenCode 2.7.0: ainda não se experimentou nada.
+A ideia está em estudo e as suas primeiras peças estão a ser escritas. O que se segue foi visto [num laboratório](dev/lab/), com um plugin feito só para isso, conversas inventadas e um modelo fictício, no OpenCode 2.7.0 e em Linux. Dois perfis separados na mesma máquina faziam de dois computadores.
 
-A primeira coisa a verificar, com conversas inventadas, é se uma conserva todo o seu contexto na ida e na volta, e se um plugin consegue atualizá-la sozinho ao abrir o OpenCode. Se não conseguir, a ideia mudará e esta página irá dizê-lo.
+- **Ida e volta.** Só por abrir o OpenCode, escrever e fechá-lo, uma conversa passou para o outro perfil e voltou atualizada. O modelo recebeu tudo o que tinha sido decidido, uma só vez e por ordem. As primeiras peças do Teams também o fizeram, através de um repositório Git no mesmo disco.
+- **O que não foi marcado ficou.** Não havia nada dessas conversas no sítio que ambos partilhavam.
+- **Receber não executou nada.** Nem ferramentas nem pedidos ao modelo, e também não chegaram permissões.
+- **Nada se perdeu.** Quando o OpenCode foi terminado a meio, acabou o trabalho na abertura seguinte. Quando se tinha escrito nos dois, ficaram as duas versões, inteiras.
+
+<details>
+<summary><strong>Que limites se viram</strong></summary>
+
+- Só recebe ao abrir o OpenCode. Se ficar aberto nos dois computadores e escrever em ambos, acaba com duas versões.
+- Se o OpenCode se fechar a meio de uma resposta, continua-a sozinho no arranque seguinte, mesmo que a conversa tenha avançado noutro sítio.
+- As sessões filhas não viajam, só o que responderam.
+- Se o outro computador não tiver o mesmo modelo, é preciso escolher outro.
+- Tudo assenta em exportar e importar, uma função experimental do OpenCode que pode mudar.
+
+</details>
 
 <details>
 <summary><strong>O que ainda não se sabe</strong></summary>
 
-- Se o agente recebe o mesmo no outro computador em conversas longas que o OpenCode compactou, com anexos ou com outro modelo.
-- Como um plugin exportaria e importaria: a [documentação dos plugins de servidor](https://opencode.ai/docs/build/plugins/server/) não o inclui entre o que podem fazer com uma sessão.
+- Como funciona com o GitHub, através de uma rede e entre dois computadores reais.
+- Como funciona com o OpenCode em macOS e Windows.
+- Como funciona, no OpenCode, passar uma conversa a outra pessoa: até agora só se experimentou com um simulado.
 - O que deixar de fora se não disser o contrário, como os anexos e a saída das ferramentas.
-- Como marcaria uma conversa e veria que está atualizada, no OpenCode Desktop e no terminal, em Linux, macOS e Windows.
+- Como marcaria uma conversa e veria que está atualizada, no OpenCode Desktop e no terminal.
 
 </details>
 

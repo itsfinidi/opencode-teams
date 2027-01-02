@@ -93,15 +93,16 @@ Receiving a conversation would run nothing: no commands, no tools and no request
 
 ## Where conversations would be kept
 
-First, in a GitHub repository of yours: there is no server to set up, and it is there when your other computer is off. Later, wherever you choose, such as a NAS, a network folder or a VPS.
+First, in private GitHub repositories of yours: there is no server to set up, and they are there when your other computer is off. Later, wherever you choose, such as a NAS, a network folder or a VPS.
 
 <details>
-<summary><strong>What keeping them in a repository means</strong></summary>
+<summary><strong>What keeping them in repositories means</strong></summary>
 
-- Whoever can open the repository can read every conversation in it. Sharing only some of them would take another repository, or encryption.
+- Your own conversations would go in one repository, and each one you share in another of its own. Whoever you invite would read that conversation, and nothing else of yours.
+- The text wouldn't be encrypted, at least at first: whoever can open a repository can read all there is in it.
 - Git keeps what you delete: a key that slipped into a conversation would still be in the history.
 
-How to deal with both is still to be decided, and has to be before Teams is used with real conversations.
+None of the ways of leaving things out tried so far stops a key written in a message and still lets you carry on. You would have to look at what a conversation says before marking it.
 
 </details>
 
@@ -109,17 +110,32 @@ How to deal with both is still to be decided, and has to be before Teams is used
 
 ## Where it stands
 
-The idea is being studied. What is known comes from reading the public documentation and code of OpenCode 2.7.0: nothing has been tried yet.
+The idea is being studied, and its first pieces are being written. What follows was seen [in a lab](dev/lab/), with a plugin made only for it, invented conversations and a made-up model, on OpenCode 2.7.0 and Linux. Two separate profiles on the same machine stood for the two computers.
 
-The first thing to check, with invented conversations, is whether one keeps its whole context there and back, and whether a plugin can bring it up to date on its own when OpenCode opens. If it can't, the idea will change and this page will say so.
+- **There and back.** Just by opening OpenCode, writing and closing it, a conversation went to the other profile and came back up to date. The model got everything that had been decided, once and in order. The first pieces of Teams did it too, through a Git repository on the same disk.
+- **What wasn't marked stayed.** Nothing of those conversations was in the place both shared.
+- **Receiving ran nothing.** No tools and no requests to the model, and no permissions came along.
+- **Nothing was lost.** When OpenCode was killed halfway, it finished the next time it opened. When both had written, both versions stayed, whole.
+
+<details>
+<summary><strong>What limits were seen</strong></summary>
+
+- It only receives when you open OpenCode. If it stays open on both computers and you write on both, you end up with two versions.
+- If OpenCode closes in the middle of an answer, it carries on with it by itself the next time it starts, even if the conversation has moved on elsewhere.
+- Child sessions don't travel, only what they answered.
+- If the other computer doesn't have the same model, you have to choose another one.
+- It all relies on exporting and importing, an experimental feature of OpenCode that could change.
+
+</details>
 
 <details>
 <summary><strong>What is not known yet</strong></summary>
 
-- Whether the agent receives the same on the other computer in long conversations that OpenCode has compacted, with attachments or with another model.
-- How a plugin would export and import: the [documentation for server plugins](https://opencode.ai/docs/build/plugins/server/) doesn't list it among what they can do with a session.
+- How it works with GitHub, over a network and between two real computers.
+- How it works with OpenCode on macOS and Windows.
+- How handing a conversation to somebody else works in OpenCode: so far it has only been tried with a simulated one.
 - What to leave out unless you say otherwise, such as attachments and the output of tools.
-- How you would mark a conversation and see that it is up to date, in OpenCode Desktop and in the terminal, on Linux, macOS and Windows.
+- How you would mark a conversation and see that it is up to date, in OpenCode Desktop and in the terminal.
 
 </details>
 
