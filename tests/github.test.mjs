@@ -309,8 +309,11 @@ test("github: gh is found by its whole path, never in the folder one is in", (t)
   assert.equal(findGh({ path: empty, usual: [usual] }), join(usual, program))
   const here = process.cwd()
   process.chdir(inPath)
-  t.after(() => process.chdir(here))
-  assert.equal(findGh({ path: ["", "."].join(delimiter), usual: [] }), undefined)
+  try {
+    assert.equal(findGh({ path: ["", "."].join(delimiter), usual: [] }), undefined)
+  } finally {
+    process.chdir(here) // Windows does not delete the folder one is in.
+  }
   assert.equal(findGh({ path: "", usual: [] }), undefined)
 })
 
